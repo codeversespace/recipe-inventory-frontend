@@ -57,6 +57,7 @@ type ChatMessage = {
   id: number | string;
   role: "user" | "assistant";
   content: string;
+  submitted_content?: string | null;
   request_id?: string | null;
   metadata?: {
     action?: SaleDraft;
@@ -301,7 +302,7 @@ export function AIAssistant() {
     }
   };
 
-  const sendMessage = async (text = input, retryRequestId?: string) => {
+  const sendMessage = async (text = input, retryRequestId?: string, displayContent?: string) => {
     const content = text.trim();
     if (!content || sending) return;
     setError("");
@@ -321,7 +322,8 @@ export function AIAssistant() {
         setMessages((current) => [...current, {
           id: optimisticId,
           role: "user",
-          content,
+          content: displayContent || content,
+          submitted_content: content,
           request_id: requestId,
         }]);
       }
@@ -330,7 +332,7 @@ export function AIAssistant() {
       setFailedRequestId(null);
       const { data } = await api.post(
         `/ai/conversations/${conversationId}/messages`,
-        { content, request_id: requestId },
+        { content, request_id: requestId, display_content: displayContent || null },
         { timeout: 90_000 },
       );
       setMessages((current) => [
@@ -354,7 +356,7 @@ export function AIAssistant() {
   const retryMessage = () => {
     if (!failedRequestId) return;
     const failed = messages.find((message) => message.request_id === failedRequestId);
-    if (failed) void sendMessage(failed.content, failedRequestId);
+    if (failed) void sendMessage(failed.submitted_content || failed.content, failedRequestId);
   };
 
   const updateDraft = async (draft: SaleDraft, confirm: boolean) => {
@@ -548,7 +550,7 @@ export function AIAssistant() {
                                 variant="outlined"
                                 size="small"
                                 disabled={sending}
-                                onClick={() => void sendMessage(choice.value)}
+                                onClick={() => void sendMessage(choice.value, undefined, choice.label)}
                               >
                                 {choice.label}
                               </Button>
