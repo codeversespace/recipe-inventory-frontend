@@ -32,6 +32,7 @@ import {
   Menu as MenuIcon,
   Search as SearchIcon,
   AutoAwesome as AssistantIcon,
+  RestartAlt as NewConversationIcon,
   Dashboard as DashboardIcon,
   ShoppingCart as ShoppingCartIcon,
   ReceiptLong as ReceiptIcon,
@@ -90,7 +91,16 @@ const navItems: NavItem[] = [
 ];
 
 type BottomTab = { label: string; icon: React.ReactNode; to: string };
-type AssistantMessage = { role: "user" | "assistant"; content: string };
+type SaleDraftAction = {
+  type: "sale_draft";
+  draft_id: string;
+  expires_at: string;
+  customer_name: string;
+  lines: { item_name: string; quantity: number; unit_price: number; line_total: number; gst_rate: number }[];
+  total_amount: number;
+  status: "PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED";
+};
+type AssistantMessage = { role: "user" | "assistant"; content: string; action?: SaleDraftAction };
 const MORE_TAB: BottomTab = { label: "More", icon: <MenuIcon />, to: "__drawer__" };
 
 /** G5: Role-aware bottom nav — 4 primary destinations + More. */
@@ -140,6 +150,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [assistantMessages, setAssistantMessages] = React.useState<AssistantMessage[]>([]);
   const [assistantLoading, setAssistantLoading] = React.useState(false);
   const [assistantError, setAssistantError] = React.useState("");
+  const [confirmingDraftId, setConfirmingDraftId] = React.useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -187,16 +198,41 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     setAssistantError("");
     setAssistantLoading(true);
     try {
-      const { data } = await api.post<{ answer: string }>(
+      const { data } = await api.post<{ answer: string; action?: SaleDraftAction }>(
         "/ai/ask",
         { question: text, history },
         { timeout: 45_000 },
       );
-      setAssistantMessages((current) => [...current, { role: "assistant", content: data.answer }]);
+      setAssistantMessages((current) => [...current, { role: "assistant", content: data.answer, action: data.action }]);
     } catch (error: any) {
       setAssistantError(error?.response?.data?.detail || "Could not reach the AI assistant. Please try again.");
     } finally {
       setAssistantLoading(false);
+    }
+  };
+
+  const updateSaleDraft = async (draft: SaleDraftAction, confirm: boolean) => {
+    setConfirmingDraftId(draft.draft_id);
+    setAssistantError("");
+    try {
+      if (confirm) {
+        const { data } = await api.post<{ sale: { id: number } }>(`/ai/sales/drafts/${draft.draft_id}/confirm`);
+        setAssistantMessages((current) => [
+          ...current.map((message) => message.action?.draft_id === draft.draft_id
+            ? { ...message, action: { ...message.action!, status: "CONFIRMED" as const } }
+            : message),
+          { role: "assistant", content: `Sale #${data.sale.id} was recorded successfully.` },
+        ]);
+      } else {
+        await api.delete(`/ai/sales/drafts/${draft.draft_id}`);
+        setAssistantMessages((current) => current.map((message) => message.action?.draft_id === draft.draft_id
+          ? { ...message, action: { ...message.action!, status: "CANCELLED" as const } }
+          : message));
+      }
+    } catch (error: any) {
+      setAssistantError(error?.response?.data?.detail || "Could not update the sale draft. Please retry.");
+    } finally {
+      setConfirmingDraftId("");
     }
   };
 
@@ -451,6 +487,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <AssistantIcon color="primary" /> Business assistant
           <Typography variant="caption" color="text.secondary" sx={{ ml: "auto" }}>Read-only</Typography>
+          <Tooltip title="New conversation">
+            <span>
+              <IconButton
+                aria-label="New conversation"
+                size="small"
+                disabled={assistantLoading}
+                onClick={() => {
+                  setAssistantMessages([]);
+                  setAssistantError("");
+                  setAssistantInput("");
+                }}
+              >
+                <NewConversationIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5, minHeight: 360 }}>
           <Typography variant="body2" color="text.secondary">
@@ -458,7 +510,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </Typography>
           {!assistantMessages.length && (
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-              {["How were sales today?", "Show this month's sales and profit", "How much damage loss this month?"].map((prompt) => (
+              {[
+                "How were sales today?",
+                "Show this month's sales and profit",
+                "How much damage loss this month?",
+                "What did Rahul buy in the last 30 days?",
+              ].map((prompt) => (
                 <Button key={prompt} size="small" variant="outlined" onClick={() => askAssistant(prompt)}>
                   {prompt}
                 </Button>
@@ -467,11 +524,51 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           )}
           <Box sx={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1.25, py: 1 }}>
             {assistantMessages.map((message, index) => (
-              <Box key={`${index}-${message.role}`} sx={{ display: "flex", justifyContent: message.role === "user" ? "flex-end" : "flex-start", gap: 1 }}>
-                {message.role === "assistant" && <Avatar sx={{ width: 28, height: 28, bgcolor: "primary.main" }}><AssistantIcon fontSize="small" /></Avatar>}
-                <Box sx={{ maxWidth: "85%", px: 1.5, py: 1, borderRadius: 2, bgcolor: message.role === "user" ? "primary.main" : "action.hover", color: message.role === "user" ? "primary.contrastText" : "text.primary", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                  <Typography variant="body2">{message.content}</Typography>
+              <Box key={`${index}-${message.role}`} sx={{ display: "flex", flexDirection: "column", alignItems: message.role === "user" ? "flex-end" : "flex-start", gap: 0.75 }}>
+                <Box sx={{ display: "flex", justifyContent: message.role === "user" ? "flex-end" : "flex-start", gap: 1, width: "100%" }}>
+                  {message.role === "assistant" && <Avatar sx={{ width: 28, height: 28, bgcolor: "primary.main" }}><AssistantIcon fontSize="small" /></Avatar>}
+                  <Box sx={{ maxWidth: "85%", px: 1.5, py: 1, borderRadius: 2, bgcolor: message.role === "user" ? "primary.main" : "action.hover", color: message.role === "user" ? "primary.contrastText" : "text.primary", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    <Typography variant="body2">{message.content}</Typography>
+                  </Box>
                 </Box>
+                {message.action?.type === "sale_draft" && (
+                  <Box sx={{ ml: message.role === "assistant" ? 4.5 : 0, width: "min(100%, 440px)", p: 1.5, border: 1, borderColor: "divider", borderRadius: 2 }}>
+                    <Typography variant="subtitle2">Sale confirmation · {message.action.status}</Typography>
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>Customer: {message.action.customer_name}</Typography>
+                    {message.action.lines.map((line, lineIndex) => (
+                      <Box key={`${line.item_name}-${lineIndex}`} sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 0.5 }}>
+                        <Typography variant="body2">
+                          {line.quantity} × {line.item_name} @ ₹{line.unit_price}
+                          {line.gst_rate > 0 ? ` + GST ${line.gst_rate}%` : ""}
+                        </Typography>
+                        <Typography variant="body2">₹{line.line_total.toFixed(2)}</Typography>
+                      </Box>
+                    ))}
+                    <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
+                      <Typography sx={{ fontWeight: 700 }}>Total</Typography>
+                      <Typography sx={{ fontWeight: 700 }}>₹{message.action.total_amount.toFixed(2)}</Typography>
+                    </Box>
+                    {message.action.status === "PENDING" && (
+                      <Box sx={{ display: "flex", gap: 1, mt: 1.25 }}>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          disabled={Boolean(confirmingDraftId)}
+                          onClick={() => void updateSaleDraft(message.action!, true)}
+                        >
+                          {confirmingDraftId === message.action.draft_id ? "Processing…" : "Confirm sale"}
+                        </Button>
+                        <Button
+                          size="small"
+                          disabled={Boolean(confirmingDraftId)}
+                          onClick={() => void updateSaleDraft(message.action!, false)}
+                        >
+                          Cancel
+                        </Button>
+                      </Box>
+                    )}
+                  </Box>
+                )}
               </Box>
             ))}
             {assistantLoading && <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><CircularProgress size={18} /><Typography variant="body2" color="text.secondary">Checking your business data…</Typography></Box>}
