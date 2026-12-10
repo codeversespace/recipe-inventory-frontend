@@ -27,6 +27,7 @@ const Processing = lazy(() => import("./pages/Processing").then((module) => ({ d
 const Employees = lazy(() => import("./pages/Employees").then((module) => ({ default: module.Employees })));
 const ProductionScheduler = lazy(() => import("./pages/ProductionScheduler").then((module) => ({ default: module.ProductionScheduler })));
 const DamageLoss = lazy(() => import("./pages/DamageLoss").then((module) => ({ default: module.DamageLoss })));
+const AIAssistant = lazy(() => import("./pages/AIAssistant").then((module) => ({ default: module.AIAssistant })));
 
 type Role = "super_admin" | "admin" | "manager" | "production" | "packing" | "inventory" | "sales" | "viewer";
 
@@ -91,6 +92,7 @@ function App() {
               <Route path="/damage-loss" element={<Navigate to="/" replace />} />
             )}
             <Route path="/settings" element={<RoleRoute roles={["super_admin"]}><Settings /></RoleRoute>} />
+            <Route path="/ai-assistant" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><AIAssistant /></RoleRoute>} />
             </Routes>
           </Suspense>
         </Layout>
