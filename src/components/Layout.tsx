@@ -45,6 +45,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useThemeMode } from "../contexts/ThemeModeContext";
+import { DAMAGE_MODULE_ENABLED } from "../config/features";
 
 const drawerWidth = 240;
 
@@ -59,7 +60,7 @@ const navItems: NavItem[] = [
   { text: "Customers", icon: <PeopleIcon />, to: "/customers", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Sales", icon: <ReceiptIcon />, to: "/sales", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Orders", icon: <OrderIcon />, to: "/orders", roles: ["super_admin", "admin", "manager", "sales", "production"], section: "Sales" },
-  { text: "Payments", icon: <PaymentsIcon />, to: "/payments", roles: ["super_admin", "admin", "manager", "sales", "inventory"], section: "Sales" },
+  { text: "Payments", icon: <PaymentsIcon />, to: "/payments", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Recipes", icon: <RecipesIcon />, to: "/recipes", roles: ["super_admin", "admin", "manager"], section: "Production" },
   { text: "Production", icon: <ProductionIcon />, to: "/production", roles: ["super_admin", "admin", "manager", "production"], section: "Production" },
   { text: "Scheduler", icon: <SchedulerIcon />, to: "/production-scheduler", roles: ["super_admin", "admin", "manager", "production"], section: "Production" },
@@ -83,7 +84,6 @@ const roleBottomNav = (role: Role | undefined): BottomTab[] => {
         { label: "Purchases", icon: <ShoppingCartIcon />, to: "/purchases" },
         { label: "Suppliers", icon: <SupplierIcon />, to: "/suppliers" },
         { label: "Stock", icon: <InventoryIcon />, to: "/inventory" },
-        { label: "Pay", icon: <PaymentsIcon />, to: "/payments" },
       ];
     case "sales":
       return [
@@ -97,7 +97,6 @@ const roleBottomNav = (role: Role | undefined): BottomTab[] => {
         { label: "Produce", icon: <ProductionIcon />, to: "/production" },
         { label: "Process", icon: <ScienceIcon />, to: "/processing" },
         { label: "Orders", icon: <OrderIcon />, to: "/orders" },
-        { label: "Staff", icon: <PeopleIcon />, to: "/employees" },
       ];
     case "packing":
       return [{ label: "Packing", icon: <PackingIcon />, to: "/packing" }];
@@ -123,7 +122,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const canAccess = (roles: Role[]) => Boolean(user?.role && roles.includes(user.role as Role));
-  const visibleNavItems = navItems.filter((item) => canAccess(item.roles));
+  const visibleNavItems = navItems.filter(
+    (item) => canAccess(item.roles) && (DAMAGE_MODULE_ENABLED || item.to !== "/damage-loss")
+  );
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);

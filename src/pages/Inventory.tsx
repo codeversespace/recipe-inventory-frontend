@@ -5,6 +5,7 @@ import { useInventory, useOrderDemand, useSaleableStock, usePackingMaterials, us
 import { ConfirmDialog, DamageDialog, DeleteButton, EmptyState, ErrorState, ListItemCard, Money, OverflowMenu, PageHeader, StatusChip, TableSkeleton } from "../components/ui";
 import { groupByUnit, purchasesForItem } from "../utils/priceComparison";
 import { formatDate } from "../utils/formatDate";
+import { DAMAGE_MODULE_ENABLED } from "../config/features";
 
 const cellSx = { py: 0.75, px: 1, fontSize: { xs: "0.875rem", sm: "0.8rem" } };
 
@@ -259,7 +260,7 @@ export const Inventory = () => {
                 actions={
                   <OverflowMenu
                     actions={[
-                      damageAction("stock_item", item, item.qty, item.unit),
+                      ...(DAMAGE_MODULE_ENABLED ? [damageAction("stock_item", item, item.qty, item.unit)] : []),
                       ...(deleteEnabled ? [{ label: "Delete", onClick: () => setConfirmDelete({ id: item.id, name: item.name, type: "saleable" as const }), danger: true }] : []),
                     ]}
                   />
@@ -305,7 +306,7 @@ export const Inventory = () => {
                     <TableCell sx={cellSx}>{marginChip(item)}</TableCell>
                     <TableCell sx={cellSx}>
                       <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-                        <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "stock_item", id: item.id, name: item.name, qty: item.qty, unit: item.unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>
+                        {DAMAGE_MODULE_ENABLED && <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "stock_item", id: item.id, name: item.name, qty: item.qty, unit: item.unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>}
                         {deleteEnabled && (
                           <DeleteButton
                             label="Delete"
@@ -375,7 +376,7 @@ export const Inventory = () => {
                 actions={
                   <OverflowMenu
                     actions={[
-                      damageAction("ingredient", item, item.on_hand_qty, item.base_unit),
+                      ...(DAMAGE_MODULE_ENABLED ? [damageAction("ingredient", item, item.on_hand_qty, item.base_unit)] : []),
                       ...(deleteEnabled ? [{ label: "Delete", onClick: () => setConfirmDelete({ id: item.id, name: item.name, type: "ingredient" as const }), danger: true }] : []),
                     ]}
                   />
@@ -402,7 +403,7 @@ export const Inventory = () => {
                   <TableCell sx={cellSx}><StatusChip status={item.is_low_stock ? "error" : "success"} label={item.is_low_stock ? "Low stock" : "In stock"} /></TableCell>
                   <TableCell sx={cellSx}>
                     <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-                      <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "ingredient", id: item.id, name: item.name, qty: item.on_hand_qty, unit: item.base_unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>
+                      {DAMAGE_MODULE_ENABLED && <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "ingredient", id: item.id, name: item.name, qty: item.on_hand_qty, unit: item.base_unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>}
                       {deleteEnabled && (
                         <DeleteButton
                           label="Delete"
@@ -442,7 +443,7 @@ export const Inventory = () => {
         }}
         onCancel={() => setConfirmDelete(null)}
       />
-      {damageTarget && (
+      {DAMAGE_MODULE_ENABLED && damageTarget && (
         <DamageDialog
           open={!!damageTarget}
           onClose={() => { setDamageTarget(null); setDamageError(""); }}
@@ -486,7 +487,7 @@ export const Inventory = () => {
                 actions={
                   <OverflowMenu
                     actions={[
-                      damageAction("manual_stock", item, item.qty, item.unit),
+                      ...(DAMAGE_MODULE_ENABLED ? [damageAction("manual_stock", item, item.qty, item.unit)] : []),
                       ...(deleteEnabled ? [{ label: "Delete", onClick: () => setConfirmDelete({ id: item.id, name: item.name, type: "packing" as const }), danger: true }] : []),
                     ]}
                   />
@@ -513,7 +514,7 @@ export const Inventory = () => {
                 <TableCell sx={cellSx} className="tnum"><Money value={item.unit_price} /></TableCell>
                 <TableCell sx={cellSx}>
                   <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-                    <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "manual_stock", id: item.id, name: item.name, qty: item.qty, unit: item.unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>
+                    {DAMAGE_MODULE_ENABLED && <Button size="small" onClick={() => { setDamageError(""); setDamageTarget({ kind: "manual_stock", id: item.id, name: item.name, qty: item.qty, unit: item.unit }); }} sx={{ minHeight: 32 }} aria-label={`Mark ${item.name} as damaged`}>Damage</Button>}
                     {deleteEnabled && (
                       <DeleteButton
                         label="Delete"

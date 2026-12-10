@@ -20,6 +20,7 @@ import { useDashboard } from "../hooks/useApi";
 import { InfoTip } from "../components/ui";
 import { Line, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, CartesianGrid, Tooltip as RechartsTooltip, Legend, LineChart } from "recharts";
 import { formatMoney } from "../utils/formatNumber";
+import { DAMAGE_MODULE_ENABLED } from "../config/features";
 
 const dateValue = (date: Date) => {
   const year = date.getFullYear();
@@ -412,15 +413,19 @@ export const Dashboard = () => {
         </Box>
 
         {/* Loss & wastage this period */}
-        <SectionLabel>Loss &amp; wastage this period</SectionLabel>
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3, mb: 1 }}>
-          <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
-            <StatItem icon={<WarnIcon />} label="Damage loss" value={formatMoney(data.damage_loss || 0)} color="error.main" info={CARD_INFO["Damage loss"]} />
-          </Box>
-          <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
-            <StatItem icon={<ReceiptIcon />} label="Damage events" value={String(data.damage_events || 0)} color="text.primary" info={CARD_INFO["Damage events"]} />
-          </Box>
-        </Box>
+        {DAMAGE_MODULE_ENABLED && (
+          <>
+            <SectionLabel>Loss &amp; wastage this period</SectionLabel>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3, mb: 1 }}>
+              <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
+                <StatItem icon={<WarnIcon />} label="Damage loss" value={formatMoney(data.damage_loss || 0)} color="error.main" info={CARD_INFO["Damage loss"]} />
+              </Box>
+              <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
+                <StatItem icon={<ReceiptIcon />} label="Damage events" value={String(data.damage_events || 0)} color="text.primary" info={CARD_INFO["Damage events"]} />
+              </Box>
+            </Box>
+          </>
+        )}
 
         {/* Charts Row */}
         <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2, mt: 2 }}>
@@ -631,15 +636,19 @@ export const Dashboard = () => {
           <StatItem icon={<ArrowDownIcon />} label="Cash in" value={formatMoney(data.cash_in)} color="success.main" info={CARD_INFO["Cash in"]} />
           <StatItem icon={<ArrowUpIcon />} label="Cash out" value={formatMoney(data.cash_out)} color="error.main" info={CARD_INFO["Cash out"]} />
         </Box>
-        <SectionLabel>Loss &amp; wastage</SectionLabel>
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 2, mb: 1 }}>
-          <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
-            <StatItem icon={<WarnIcon />} label="Damage loss" value={formatMoney(data.damage_loss || 0)} color="error.main" info={CARD_INFO["Damage loss"]} />
-          </Box>
-          <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
-            <StatItem icon={<ReceiptIcon />} label="Damage events" value={String(data.damage_events || 0)} color="text.primary" info={CARD_INFO["Damage events"]} />
-          </Box>
-        </Box>
+        {DAMAGE_MODULE_ENABLED && (
+          <>
+            <SectionLabel>Loss &amp; wastage</SectionLabel>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 2, mb: 1 }}>
+              <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
+                <StatItem icon={<WarnIcon />} label="Damage loss" value={formatMoney(data.damage_loss || 0)} color="error.main" info={CARD_INFO["Damage loss"]} />
+              </Box>
+              <Box onClick={() => navigate("/damage-loss")} sx={{ cursor: "pointer" }} title="Open Damage & Loss ledger">
+                <StatItem icon={<ReceiptIcon />} label="Damage events" value={String(data.damage_events || 0)} color="text.primary" info={CARD_INFO["Damage events"]} />
+              </Box>
+            </Box>
+          </>
+        )}
         <SectionLabel>Operations</SectionLabel>
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 2 }}>
           <StatItem icon={<CartIcon />} label="Invoices" value={String(data.invoice_count)} color="text.primary" />

@@ -64,6 +64,17 @@ export const CustomersSales = () => {
     if (defaultPrice != null) setSalePrice(String(defaultPrice));
   }, [customerId, saleRecipe, saleableStock, prices]);
 
+  // Gross sale total. GST invoices bill taxable value + CGST + SGST, matching
+  // the backend's per-line rounding. Payment limits and the credit check must
+  // use the gross amount, not the taxable subtotal.
+  const saleTotal = saleLines.reduce((sum, line) => {
+    const lineTotal = line.quantity * Number(line.unit_price || 0);
+    if (!isGstInvoice) return sum + lineTotal;
+    const halfRate = Number(line.gst_rate || 0) / 200;
+    const cgst = Math.round((lineTotal * halfRate + Number.EPSILON) * 100) / 100;
+    return sum + lineTotal + cgst + cgst;
+  }, 0);
+
   const saleStatus = (status: string): "success" | "warning" | "error" =>
     status === "PAID" ? "success" : status === "PARTIAL" ? "warning" : "error";
   const resetCustomer = () => { setCustomer({ name: "", phone: "", email: "", address: "", credit_limit: 0, gstin: "", state: "", pincode: "" }); setEditingId(null); setCustomerError(""); };
@@ -87,7 +98,7 @@ export const CustomersSales = () => {
   };
   const saveSale = async () => {
     if (!saleLines.length) { setSaleError("Add at least one product to the sale."); return; }
-    const totalAmount = saleLines.reduce((sum, line) => sum + line.quantity * Number(line.unit_price), 0);
+    const totalAmount = saleTotal;
     const paid = amountPaid ? Number(amountPaid) : 0;
     const dueAmount = totalAmount - paid;
     if (customerId === 0 && dueAmount > 0) { setSaleError("Walk-in sales must be fully paid. Create a customer profile to allow dues."); return; }
@@ -344,9 +355,9 @@ export const CustomersSales = () => {
 
         {saleLines.length > 0 && (
           <Box sx={{ mt: 1.5, mb: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: 0.5, fontSize: "0.7rem" }}>Total</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: 0.5, fontSize: "0.7rem" }}>{isGstInvoice ? "Total (incl. GST)" : "Total"}</Typography>
             <Typography variant="h6" sx={{ fontWeight: 700, color: "primary.main" }} className="tnum">
-              {formatMoney(saleLines.reduce((sum, line) => sum + line.quantity * Number(line.unit_price), 0))}
+              {formatMoney(saleTotal)}
             </Typography>
           </Box>
         )}

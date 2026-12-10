@@ -24,6 +24,7 @@ import { ProductionScheduler } from "./pages/ProductionScheduler";
 import { DamageLoss } from "./pages/DamageLoss";
 import { Login } from "./pages/Login";
 import { useAuth } from "./auth/AuthContext";
+import { DAMAGE_MODULE_ENABLED } from "./config/features";
 
 type Role = "super_admin" | "admin" | "manager" | "production" | "packing" | "inventory" | "sales" | "viewer";
 
@@ -64,13 +65,17 @@ function App() {
             <Route path="/sales" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><CustomersSales /></RoleRoute>} />
             <Route path="/customers/:id" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><CustomerProfile /></RoleRoute>} />
             <Route path="/packing" element={<RoleRoute roles={["super_admin", "admin", "manager", "packing"]}><Packing /></RoleRoute>} />
-            <Route path="/payments" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales", "inventory"]}><Payments /></RoleRoute>} />
+            <Route path="/payments" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><Payments /></RoleRoute>} />
             <Route path="/orders" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales", "production"]}><Orders /></RoleRoute>} />
             <Route path="/processing" element={<RoleRoute roles={["super_admin", "admin", "manager", "production"]}><Processing /></RoleRoute>} />
             <Route path="/employees" element={<RoleRoute roles={["super_admin", "admin", "manager"]}><Employees /></RoleRoute>} />
             <Route path="/production-scheduler" element={<RoleRoute roles={["super_admin", "admin", "manager", "production"]}><ProductionScheduler /></RoleRoute>} />
             <Route path="/pack-types" element={<RoleRoute roles={["super_admin", "admin", "manager"]}><PackTypes /></RoleRoute>} />
-            <Route path="/damage-loss" element={<RoleRoute roles={["super_admin", "admin", "manager", "inventory", "production"]}><DamageLoss /></RoleRoute>} />
+            {DAMAGE_MODULE_ENABLED ? (
+              <Route path="/damage-loss" element={<RoleRoute roles={["super_admin", "admin", "manager", "inventory", "production"]}><DamageLoss /></RoleRoute>} />
+            ) : (
+              <Route path="/damage-loss" element={<Navigate to="/" replace />} />
+            )}
             <Route path="/settings" element={<RoleRoute roles={["super_admin"]}><Settings /></RoleRoute>} />
           </Routes>
         </Layout>
