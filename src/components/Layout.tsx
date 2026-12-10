@@ -22,12 +22,16 @@ import {
   TextField,
   InputAdornment,
   Tooltip,
+  CircularProgress,
+  Avatar,
+  Alert,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import {
   Menu as MenuIcon,
   Search as SearchIcon,
+  AutoAwesome as AssistantIcon,
   Dashboard as DashboardIcon,
   ShoppingCart as ShoppingCartIcon,
   ReceiptLong as ReceiptIcon,
@@ -55,6 +59,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useThemeMode } from "../contexts/ThemeModeContext";
 import { DAMAGE_MODULE_ENABLED } from "../config/features";
+import { api } from "../api/client";
 
 const drawerWidth = 240;
 
@@ -85,6 +90,7 @@ const navItems: NavItem[] = [
 ];
 
 type BottomTab = { label: string; icon: React.ReactNode; to: string };
+type AssistantMessage = { role: "user" | "assistant"; content: string };
 const MORE_TAB: BottomTab = { label: "More", icon: <MenuIcon />, to: "__drawer__" };
 
 /** G5: Role-aware bottom nav — 4 primary destinations + More. */
@@ -129,6 +135,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [moduleSearchOpen, setModuleSearchOpen] = React.useState(false);
   const [moduleSearch, setModuleSearch] = React.useState("");
+  const [assistantOpen, setAssistantOpen] = React.useState(false);
+  const [assistantInput, setAssistantInput] = React.useState("");
+  const [assistantMessages, setAssistantMessages] = React.useState<AssistantMessage[]>([]);
+  const [assistantLoading, setAssistantLoading] = React.useState(false);
+  const [assistantError, setAssistantError] = React.useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -165,6 +176,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const closeModuleSearch = () => {
     setModuleSearchOpen(false);
     setModuleSearch("");
+  };
+
+  const askAssistant = async (question = assistantInput) => {
+    const text = question.trim();
+    if (!text || assistantLoading) return;
+    const history = assistantMessages;
+    setAssistantMessages((current) => [...current, { role: "user", content: text }]);
+    setAssistantInput("");
+    setAssistantError("");
+    setAssistantLoading(true);
+    try {
+      const { data } = await api.post<{ answer: string }>(
+        "/ai/ask",
+        { question: text, history },
+        { timeout: 45_000 },
+      );
+      setAssistantMessages((current) => [...current, { role: "assistant", content: data.answer }]);
+    } catch (error: any) {
+      setAssistantError(error?.response?.data?.detail || "Could not reach the AI assistant. Please try again.");
+    } finally {
+      setAssistantLoading(false);
+    }
   };
 
   const handleDrawerToggle = () => {
@@ -266,6 +299,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <SearchIcon sx={{ fontSize: "1.2rem" }} />
             </IconButton>
           </Tooltip>
+          {canAccess(["super_admin", "admin", "manager", "sales"]) && (
+            <Tooltip title="Ask your business assistant">
+              <IconButton
+                color="inherit"
+                aria-label="Ask AI assistant"
+                onClick={() => setAssistantOpen(true)}
+                sx={{ p: 1 }}
+              >
+                <AssistantIcon sx={{ fontSize: "1.2rem" }} />
+              </IconButton>
+            </Tooltip>
+          )}
           <IconButton onClick={toggleMode} color="inherit" sx={{ p: 1 }}>
             {mode === "dark" ? <LightModeIcon sx={{ fontSize: "1.2rem" }} /> : <DarkModeIcon sx={{ fontSize: "1.2rem" }} />}
           </IconButton>
@@ -393,6 +438,59 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </Typography>
             )}
           </List>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        fullScreen={isMobile}
+      >
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <AssistantIcon color="primary" /> Business assistant
+          <Typography variant="caption" color="text.secondary" sx={{ ml: "auto" }}>Read-only</Typography>
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5, minHeight: 360 }}>
+          <Typography variant="body2" color="text.secondary">
+            Ask about today’s sales, month-to-date performance, dues, or recorded damage loss.
+          </Typography>
+          {!assistantMessages.length && (
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+              {["How were sales today?", "Show this month's sales and profit", "How much damage loss this month?"].map((prompt) => (
+                <Button key={prompt} size="small" variant="outlined" onClick={() => askAssistant(prompt)}>
+                  {prompt}
+                </Button>
+              ))}
+            </Box>
+          )}
+          <Box sx={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1.25, py: 1 }}>
+            {assistantMessages.map((message, index) => (
+              <Box key={`${index}-${message.role}`} sx={{ display: "flex", justifyContent: message.role === "user" ? "flex-end" : "flex-start", gap: 1 }}>
+                {message.role === "assistant" && <Avatar sx={{ width: 28, height: 28, bgcolor: "primary.main" }}><AssistantIcon fontSize="small" /></Avatar>}
+                <Box sx={{ maxWidth: "85%", px: 1.5, py: 1, borderRadius: 2, bgcolor: message.role === "user" ? "primary.main" : "action.hover", color: message.role === "user" ? "primary.contrastText" : "text.primary", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                  <Typography variant="body2">{message.content}</Typography>
+                </Box>
+              </Box>
+            ))}
+            {assistantLoading && <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><CircularProgress size={18} /><Typography variant="body2" color="text.secondary">Checking your business data…</Typography></Box>}
+          </Box>
+          {assistantError && <Alert severity="error" onClose={() => setAssistantError("")}>{assistantError}</Alert>}
+          <Box component="form" onSubmit={(event) => { event.preventDefault(); void askAssistant(); }} sx={{ display: "flex", gap: 1, alignItems: "flex-end" }}>
+            <TextField
+              fullWidth
+              multiline
+              maxRows={4}
+              label="Ask a question"
+              value={assistantInput}
+              onChange={(event) => setAssistantInput(event.target.value)}
+              disabled={assistantLoading}
+            />
+            <Button type="submit" variant="contained" disabled={!assistantInput.trim() || assistantLoading} sx={{ minHeight: 52 }}>
+              Ask
+            </Button>
+          </Box>
         </DialogContent>
       </Dialog>
     </Box>
