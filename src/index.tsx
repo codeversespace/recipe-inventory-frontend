@@ -8,7 +8,17 @@ import CssBaseline from "@mui/material/CssBaseline";
 import "./index.css";
 import { AuthProvider } from "./auth/AuthContext";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Keep recently visited operational screens instant while still
+      // refreshing often enough for stock and sales data.
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      retry: 1,
+    },
+  },
+});
 
 const sharedComponents = {
   MuiButton: { styleOverrides: { root: { borderRadius: 8 } } },

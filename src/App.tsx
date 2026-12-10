@@ -1,30 +1,32 @@
 // src/App.tsx
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import type { ReactNode } from "react";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import Layout from "./components/Layout";
-
-import { Dashboard } from "./pages/Dashboard";
-import { Purchases } from "./pages/Purchases";
-import { Recipes } from "./pages/Recipes";
-import { Production } from "./pages/Production";
-import { Inventory } from "./pages/Inventory";
-import { CustomersSales } from "./pages/CustomersSales";
-import { CustomerProfile } from "./pages/CustomerProfile";
-import { Packing } from "./pages/Packing";
-import { Payments } from "./pages/Payments";
-import { Settings } from "./pages/Settings";
-import { PackTypes } from "./pages/PackTypes";
-import { PriceComparison } from "./pages/PriceComparison";
-import { BatchTracking } from "./pages/BatchTracking";
-import { Suppliers } from "./pages/Suppliers";
-import { Orders } from "./pages/Orders";
-import { Processing } from "./pages/Processing";
-import { Employees } from "./pages/Employees";
-import { ProductionScheduler } from "./pages/ProductionScheduler";
-import { DamageLoss } from "./pages/DamageLoss";
 import { Login } from "./pages/Login";
 import { useAuth } from "./auth/AuthContext";
 import { DAMAGE_MODULE_ENABLED } from "./config/features";
+
+const Dashboard = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })));
+const Purchases = lazy(() => import("./pages/Purchases").then((module) => ({ default: module.Purchases })));
+const Recipes = lazy(() => import("./pages/Recipes").then((module) => ({ default: module.Recipes })));
+const Production = lazy(() => import("./pages/Production").then((module) => ({ default: module.Production })));
+const Inventory = lazy(() => import("./pages/Inventory").then((module) => ({ default: module.Inventory })));
+const CustomersSales = lazy(() => import("./pages/CustomersSales").then((module) => ({ default: module.CustomersSales })));
+const CustomerProfile = lazy(() => import("./pages/CustomerProfile").then((module) => ({ default: module.CustomerProfile })));
+const Packing = lazy(() => import("./pages/Packing").then((module) => ({ default: module.Packing })));
+const Payments = lazy(() => import("./pages/Payments").then((module) => ({ default: module.Payments })));
+const Settings = lazy(() => import("./pages/Settings").then((module) => ({ default: module.Settings })));
+const PackTypes = lazy(() => import("./pages/PackTypes").then((module) => ({ default: module.PackTypes })));
+const PriceComparison = lazy(() => import("./pages/PriceComparison").then((module) => ({ default: module.PriceComparison })));
+const BatchTracking = lazy(() => import("./pages/BatchTracking").then((module) => ({ default: module.BatchTracking })));
+const Suppliers = lazy(() => import("./pages/Suppliers").then((module) => ({ default: module.Suppliers })));
+const Orders = lazy(() => import("./pages/Orders").then((module) => ({ default: module.Orders })));
+const Processing = lazy(() => import("./pages/Processing").then((module) => ({ default: module.Processing })));
+const Employees = lazy(() => import("./pages/Employees").then((module) => ({ default: module.Employees })));
+const ProductionScheduler = lazy(() => import("./pages/ProductionScheduler").then((module) => ({ default: module.ProductionScheduler })));
+const DamageLoss = lazy(() => import("./pages/DamageLoss").then((module) => ({ default: module.DamageLoss })));
 
 type Role = "super_admin" | "admin" | "manager" | "production" | "packing" | "inventory" | "sales" | "viewer";
 
@@ -45,14 +47,26 @@ function RoleRoute({ roles, children }: { roles: Role[]; children: ReactNode }) 
   return role && roles.includes(role) ? <>{children}</> : <Navigate to={role ? roleHome[role] : "/"} replace />;
 }
 
+function AppLoading({ startup = false }: { startup?: boolean }) {
+  return (
+    <Box sx={{ minHeight: startup ? "100vh" : 320, display: "grid", placeContent: "center", justifyItems: "center", gap: 1.5 }}>
+      <CircularProgress size={28} />
+      <Typography variant="body2" color="text.secondary">
+        {startup ? "Opening Recipe Inventory…" : "Loading module…"}
+      </Typography>
+    </Box>
+  );
+}
+
 function App() {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <AppLoading startup />;
   if (!user) return <Login />;
   return (
     <Router>
         <Layout>
-          <Routes>
+          <Suspense fallback={<AppLoading />}>
+            <Routes>
             <Route path="/" element={<RoleRoute roles={["super_admin", "admin", "manager", "viewer"]}><Dashboard /></RoleRoute>} />
             <Route path="/purchases" element={<RoleRoute roles={["super_admin", "admin", "manager", "inventory"]}><Purchases /></RoleRoute>} />
             <Route path="/suppliers" element={<RoleRoute roles={["super_admin", "admin", "manager", "inventory"]}><Suppliers /></RoleRoute>} />
@@ -77,7 +91,8 @@ function App() {
               <Route path="/damage-loss" element={<Navigate to="/" replace />} />
             )}
             <Route path="/settings" element={<RoleRoute roles={["super_admin"]}><Settings /></RoleRoute>} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </Layout>
       </Router>
   );

@@ -16,16 +16,25 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Paper,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  TextField,
+  InputAdornment,
+  Tooltip,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import {
   Menu as MenuIcon,
+  Search as SearchIcon,
   Dashboard as DashboardIcon,
   ShoppingCart as ShoppingCartIcon,
   ReceiptLong as ReceiptIcon,
   People as PeopleIcon,
   Inventory as InventoryIcon,
+  CompareArrows as CompareIcon,
+  Timeline as BatchTrackingIcon,
   Payments as PaymentsIcon,
   LocalShipping as SupplierIcon,
   Assignment as OrderIcon,
@@ -56,6 +65,8 @@ const navItems: NavItem[] = [
   { text: "Purchases", icon: <ShoppingCartIcon />, to: "/purchases", roles: ["super_admin", "admin", "manager", "inventory"], section: "Supply" },
   { text: "Suppliers", icon: <SupplierIcon />, to: "/suppliers", roles: ["super_admin", "admin", "manager", "inventory"], section: "Supply" },
   { text: "Inventory", icon: <InventoryIcon />, to: "/inventory", roles: ["super_admin", "admin", "manager", "inventory"], section: "Supply" },
+  { text: "Price comparison", icon: <CompareIcon />, to: "/price-comparison", roles: ["super_admin", "admin", "manager", "inventory"], section: "Supply" },
+  { text: "Batch tracking", icon: <BatchTrackingIcon />, to: "/batch-tracking", roles: ["super_admin", "admin", "manager", "inventory"], section: "Supply" },
   { text: "Damage & Loss", icon: <DamageIcon />, to: "/damage-loss", roles: ["super_admin", "admin", "manager", "inventory", "production"], section: "Supply" },
   { text: "Customers", icon: <PeopleIcon />, to: "/customers", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Sales", icon: <ReceiptIcon />, to: "/sales", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
@@ -116,6 +127,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const { mode, toggleMode } = useThemeMode();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [moduleSearchOpen, setModuleSearchOpen] = React.useState(false);
+  const [moduleSearch, setModuleSearch] = React.useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -125,6 +138,34 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const visibleNavItems = navItems.filter(
     (item) => canAccess(item.roles) && (DAMAGE_MODULE_ENABLED || item.to !== "/damage-loss")
   );
+  const searchableItems = visibleNavItems.flatMap((item) =>
+    item.children
+      ? item.children
+        .filter((child) => canAccess(child.roles))
+        .map((child) => ({ text: child.text, to: child.to, section: item.section, icon: item.icon }))
+      : item.to
+        ? [{ text: item.text, to: item.to, section: item.section, icon: item.icon }]
+        : []
+  );
+  const filteredSearchItems = searchableItems.filter((item) =>
+    `${item.text} ${item.section || ""}`.toLowerCase().includes(moduleSearch.trim().toLowerCase())
+  );
+
+  React.useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setModuleSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  const closeModuleSearch = () => {
+    setModuleSearchOpen(false);
+    setModuleSearch("");
+  };
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -215,6 +256,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Typography variant="h6" noWrap component="div" sx={{ fontSize: { xs: "0.95rem", sm: "1.25rem" }, fontWeight: 700, flexGrow: 1 }}>
             Recipe Inventory
           </Typography>
+          <Tooltip title="Find a module (Ctrl+K)">
+            <IconButton
+              color="inherit"
+              aria-label="Find a module"
+              onClick={() => setModuleSearchOpen(true)}
+              sx={{ p: 1 }}
+            >
+              <SearchIcon sx={{ fontSize: "1.2rem" }} />
+            </IconButton>
+          </Tooltip>
           <IconButton onClick={toggleMode} color="inherit" sx={{ p: 1 }}>
             {mode === "dark" ? <LightModeIcon sx={{ fontSize: "1.2rem" }} /> : <DarkModeIcon sx={{ fontSize: "1.2rem" }} />}
           </IconButton>
@@ -297,6 +348,53 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </BottomNavigation>
         </Paper>
       )}
+
+      <Dialog open={moduleSearchOpen} onClose={closeModuleSearch} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ pb: 1 }}>Go to a module</DialogTitle>
+        <DialogContent sx={{ px: 2, pb: 2 }}>
+          <TextField
+            autoFocus
+            fullWidth
+            placeholder="Search sales, stock, production…"
+            value={moduleSearch}
+            onChange={(event) => setModuleSearch(event.target.value)}
+            slotProps={{
+              input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <Typography variant="caption" color="text.secondary">ESC to close</Typography>
+                </InputAdornment>
+              ),
+              },
+            }}
+          />
+          <List sx={{ mt: 1, maxHeight: 360, overflowY: "auto" }}>
+            {filteredSearchItems.length ? filteredSearchItems.map((item) => (
+              <ListItemButton
+                key={item.to}
+                onClick={() => {
+                  navigate(item.to);
+                  setMobileOpen(false);
+                  closeModuleSearch();
+                }}
+                sx={{ borderRadius: 1, minHeight: 48 }}
+              >
+                <ListItemIcon sx={{ minWidth: 38 }}>{item.icon}</ListItemIcon>
+                <ListItemText primary={item.text} secondary={item.section} />
+              </ListItemButton>
+            )) : (
+              <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 2 }}>
+                No matching modules for your role.
+              </Typography>
+            )}
+          </List>
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 }
