@@ -53,6 +53,17 @@ type SaleDraft = {
   sale_id?: number;
 };
 
+type BusinessDraft = {
+  type: "business_draft";
+  draft_id: string;
+  module: string;
+  action: string;
+  expires_at: string;
+  preview: Record<string, string | number | null>;
+  status: string;
+  target_id?: number;
+};
+
 type ChatMessage = {
   id: number | string;
   role: "user" | "assistant";
@@ -60,7 +71,8 @@ type ChatMessage = {
   submitted_content?: string | null;
   request_id?: string | null;
   metadata?: {
-    action?: SaleDraft;
+    action?: SaleDraft | BusinessDraft;
+    action_update?: { draft_id: string; status: string; sale_id?: number; target_id?: number };
     clarification?: { question: string; choices?: { label: string; value: string }[] };
     [key: string]: unknown;
   } | null;
@@ -189,6 +201,45 @@ function SaleConfirmationCard({
       {draft.status === "PENDING" && (
         <Stack direction="row" sx={{ gap: 1, mt: 1.5 }}>
           <Button variant="contained" size="small" disabled={busy} onClick={onConfirm}>{busy ? "Recording…" : "Confirm Sale"}</Button>
+          <Button size="small" disabled={busy} onClick={onCancel}>Cancel</Button>
+        </Stack>
+      )}
+    </Paper>
+  );
+}
+
+function BusinessActionCard({
+  draft,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  draft: BusinessDraft;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Paper variant="outlined" sx={{ mt: 1.5, p: 2, maxWidth: 560, borderColor: draft.status === "PENDING" ? "primary.main" : "divider" }}>
+      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          {draft.module.replaceAll("_", " ")} · {draft.action.replaceAll("_", " ")}
+        </Typography>
+        <Typography variant="caption" color={draft.status === "PENDING" ? "warning.main" : "text.secondary"} sx={{ textTransform: "capitalize" }}>
+          {draft.status.toLowerCase()}
+        </Typography>
+      </Stack>
+      <Stack spacing={0.5} sx={{ mt: 1 }}>
+        {Object.entries(draft.preview).map(([key, value]) => (
+          <Typography variant="body2" key={key}>
+            <strong>{key.replaceAll("_", " ")}:</strong> {value ?? "—"}
+          </Typography>
+        ))}
+      </Stack>
+      {draft.target_id && <Typography variant="caption" color="text.secondary">Record #{draft.target_id}</Typography>}
+      {draft.status === "PENDING" && (
+        <Stack direction="row" sx={{ gap: 1, mt: 1.5 }}>
+          <Button variant="contained" size="small" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : "Confirm"}</Button>
           <Button size="small" disabled={busy} onClick={onCancel}>Cancel</Button>
         </Stack>
       )}
@@ -335,8 +386,24 @@ export function AIAssistant() {
         { content, request_id: requestId, display_content: displayContent || null },
         { timeout: 90_000 },
       );
+      const actionUpdate = data.assistant_message.metadata?.action_update;
       setMessages((current) => [
-        ...current.filter((message) => message.id !== optimisticId),
+        ...current
+          .filter((message) => message.id !== optimisticId)
+          .map((message) => actionUpdate && message.metadata?.action?.draft_id === actionUpdate.draft_id
+            ? {
+              ...message,
+              metadata: {
+                ...message.metadata!,
+                action: {
+                  ...message.metadata!.action!,
+                  status: actionUpdate.status,
+                  sale_id: actionUpdate.sale_id,
+                  target_id: actionUpdate.target_id,
+                },
+              },
+            }
+            : message),
         data.user_message,
         data.assistant_message,
       ]);
@@ -381,6 +448,44 @@ export function AIAssistant() {
       setError(err?.response?.data?.detail || "Could not update this sale draft. Retry or reload the conversation.");
       if (err?.response?.status === 410 || err?.response?.status === 409) {
         await loadConversation(activeConversation!);
+      }
+    } finally {
+      setBusyDraft("");
+    }
+  };
+
+  const updateBusinessDraft = async (draft: BusinessDraft, confirm: boolean) => {
+    setBusyDraft(draft.draft_id);
+    setError("");
+    try {
+      const { data } = confirm
+        ? await api.post(`/ai/actions/drafts/${draft.draft_id}/confirm`)
+        : await api.delete(`/ai/actions/drafts/${draft.draft_id}`);
+      if (data.message) {
+        setMessages((current) => [
+          ...current.map((message) => message.metadata?.action?.draft_id === draft.draft_id
+            ? {
+              ...message,
+              metadata: {
+                ...message.metadata!,
+                action: {
+                  ...message.metadata!.action!,
+                  status: data.status,
+                  target_id: data.target_id,
+                },
+              },
+            }
+            : message),
+          data.message,
+        ]);
+      } else if (activeConversation) {
+        await loadConversation(activeConversation);
+      }
+      await refreshConversations(1, false);
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || "Could not update this action draft.");
+      if ((err?.response?.status === 410 || err?.response?.status === 409) && activeConversation) {
+        await loadConversation(activeConversation);
       }
     } finally {
       setBusyDraft("");
@@ -538,6 +643,14 @@ export function AIAssistant() {
                           busy={busyDraft === draft.draft_id}
                           onConfirm={() => void updateDraft(draft, true)}
                           onCancel={() => void updateDraft(draft, false)}
+                        />
+                      )}
+                      {draft?.type === "business_draft" && (
+                        <BusinessActionCard
+                          draft={draft}
+                          busy={busyDraft === draft.draft_id}
+                          onConfirm={() => void updateBusinessDraft(draft, true)}
+                          onCancel={() => void updateBusinessDraft(draft, false)}
                         />
                       )}
                       {message.metadata?.clarification?.choices?.length ? (
