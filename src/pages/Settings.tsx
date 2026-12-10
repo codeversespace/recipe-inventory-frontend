@@ -7,6 +7,7 @@ import { useAuthActivities, useAppSettings, useUpdateAppSetting, useAuthRoles, u
 import { ConfirmDialog, EmptyState, PageHeader, TableSkeleton } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import { api } from "../api/client";
+import { AICapabilitiesPanel } from "../components/AICapabilitiesPanel";
 
 export const Settings = () => {
   const { user } = useAuth();
@@ -553,6 +554,12 @@ export const Settings = () => {
           </CardContent>
         </Card>
       )}
+      <Card sx={{ maxWidth: 1100, mt: 3 }}>
+        <CardContent>
+          <Typography variant="h6" gutterBottom>AI Capabilities &amp; Permissions</Typography>
+          <AICapabilitiesPanel />
+        </CardContent>
+      </Card>
       <Card sx={{ maxWidth: 1100, mt: 3 }}>
         <CardContent>
           <Typography variant="h6" gutterBottom>Feature toggles</Typography>
