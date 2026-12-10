@@ -538,28 +538,24 @@ export function AIAssistant() {
                           onCancel={() => void updateDraft(draft, false)}
                         />
                       )}
-                      {message.metadata?.clarification && (
+                      {message.metadata?.clarification?.choices?.length ? (
                         <Paper variant="outlined" sx={{ mt: 1.5, p: 1.5, maxWidth: 560 }}>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                            {message.metadata.clarification.question}
-                          </Typography>
-                          {Boolean(message.metadata.clarification.choices?.length) && (
-                            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1.25 }}>
-                              {message.metadata.clarification.choices!.map((choice, choiceIndex) => (
-                                <Button
-                                  key={`${choice.value}-${choiceIndex}`}
-                                  variant="outlined"
-                                  size="small"
-                                  disabled={sending}
-                                  onClick={() => void sendMessage(choice.value)}
-                                >
-                                  {choice.label}
-                                </Button>
-                              ))}
-                            </Stack>
-                          )}
+                          <Typography variant="caption" color="text.secondary">Choose an option to continue:</Typography>
+                          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1 }}>
+                            {message.metadata.clarification.choices.map((choice, choiceIndex) => (
+                              <Button
+                                key={`${choice.value}-${choiceIndex}`}
+                                variant="outlined"
+                                size="small"
+                                disabled={sending}
+                                onClick={() => void sendMessage(choice.value)}
+                              >
+                                {choice.label}
+                              </Button>
+                            ))}
+                          </Stack>
                         </Paper>
-                      )}
+                      ) : null}
                       {message === lastMessage && canRetryLast && (
                         <Button size="small" startIcon={<RetryIcon />} onClick={retryMessage} sx={{ mt: 1 }}>Retry response</Button>
                       )}
