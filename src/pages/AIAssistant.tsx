@@ -222,7 +222,7 @@ function BusinessActionCard({
   return (
     <Paper variant="outlined" sx={{ mt: 1.5, p: 2, maxWidth: 560, borderColor: draft.status === "PENDING" ? "primary.main" : "divider" }}>
       <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, textTransform: "capitalize" }}>
           {draft.module.replaceAll("_", " ")} · {draft.action.replaceAll("_", " ")}
         </Typography>
         <Typography variant="caption" color={draft.status === "PENDING" ? "warning.main" : "text.secondary"} sx={{ textTransform: "capitalize" }}>
