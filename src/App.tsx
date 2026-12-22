@@ -28,6 +28,8 @@ const Employees = lazy(() => import("./pages/Employees").then((module) => ({ def
 const ProductionScheduler = lazy(() => import("./pages/ProductionScheduler").then((module) => ({ default: module.ProductionScheduler })));
 const DamageLoss = lazy(() => import("./pages/DamageLoss").then((module) => ({ default: module.DamageLoss })));
 const AIAssistant = lazy(() => import("./pages/AIAssistant").then((module) => ({ default: module.AIAssistant })));
+const WebsiteOrders = lazy(() => import("./pages/WebsiteOrders").then((module) => ({ default: module.WebsiteOrders })));
+const WebsiteAdmin = lazy(() => import("./pages/WebsiteAdmin").then((module) => ({ default: module.WebsiteAdmin })));
 
 type Role = "super_admin" | "admin" | "manager" | "production" | "packing" | "inventory" | "sales" | "viewer";
 
@@ -92,6 +94,8 @@ function App() {
               <Route path="/damage-loss" element={<Navigate to="/" replace />} />
             )}
             <Route path="/settings" element={<RoleRoute roles={["super_admin"]}><Settings /></RoleRoute>} />
+            <Route path="/website-orders" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><WebsiteOrders /></RoleRoute>} />
+            <Route path="/website-admin" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><WebsiteAdmin /></RoleRoute>} />
             <Route path="/ai-assistant" element={<RoleRoute roles={["super_admin", "admin", "manager", "sales"]}><AIAssistant /></RoleRoute>} />
             </Routes>
           </Suspense>

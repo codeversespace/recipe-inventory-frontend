@@ -11,6 +11,7 @@ import {
   ListItemText,
   CssBaseline,
   Divider,
+  Badge,
   Box,
   Button,
   BottomNavigation,
@@ -51,11 +52,14 @@ import {
   LightMode as LightModeIcon,
   DarkMode as DarkModeIcon,
   ReportProblem as DamageIcon,
+  Language as WebsiteIcon,
+  Storefront as StorefrontIcon,
 } from "@mui/icons-material";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useThemeMode } from "../contexts/ThemeModeContext";
 import { DAMAGE_MODULE_ENABLED } from "../config/features";
+import { useNewWebsiteOrderCount } from "../api/storefront";
 
 const drawerWidth = 240;
 
@@ -74,6 +78,8 @@ const navItems: NavItem[] = [
   { text: "Sales", icon: <ReceiptIcon />, to: "/sales", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Orders", icon: <OrderIcon />, to: "/orders", roles: ["super_admin", "admin", "manager", "sales", "production"], section: "Sales" },
   { text: "Payments", icon: <PaymentsIcon />, to: "/payments", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
+  { text: "Website Orders", icon: <WebsiteIcon />, to: "/website-orders", roles: ["super_admin", "admin", "manager", "sales"], section: "Website" },
+  { text: "Website Admin", icon: <StorefrontIcon />, to: "/website-admin", roles: ["super_admin", "admin", "manager", "sales"], section: "Website" },
   { text: "Recipes", icon: <RecipesIcon />, to: "/recipes", roles: ["super_admin", "admin", "manager"], section: "Production" },
   { text: "Production", icon: <ProductionIcon />, to: "/production", roles: ["super_admin", "admin", "manager", "production"], section: "Production" },
   { text: "Scheduler", icon: <SchedulerIcon />, to: "/production-scheduler", roles: ["super_admin", "admin", "manager", "production"], section: "Production" },
@@ -137,6 +143,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const canAccess = (roles: Role[]) => Boolean(user?.role && roles.includes(user.role as Role));
+  const { data: newWebsiteOrders = 0 } = useNewWebsiteOrderCount(canAccess(["super_admin", "admin", "manager", "sales"]));
   const visibleNavItems = navItems.filter(
     (item) => canAccess(item.roles) && (DAMAGE_MODULE_ENABLED || item.to !== "/damage-loss")
   );
@@ -220,7 +227,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             } else {
               elements.push(
                 <ListItemButton key={item.text} selected={location.pathname === item.to} sx={{ borderRadius: 2, mb: 0.5, minHeight: 40 }} onClick={() => { navigate(item.to || "/"); setMobileOpen(false); }}>
-                  <ListItemIcon sx={{ minWidth: 36 }}>{item.icon}</ListItemIcon>
+                  <ListItemIcon sx={{ minWidth: 36 }}>{item.to === "/website-orders" && newWebsiteOrders > 0 ? <Badge badgeContent={newWebsiteOrders} color="error">{item.icon}</Badge> : item.icon}</ListItemIcon>
                   <ListItemText primary={item.text} slotProps={{ primary: { sx: { fontSize: "0.85rem" } } }} />
                 </ListItemButton>
               );
