@@ -12,11 +12,20 @@ const cellSx = { py: 0.75, px: 1, fontSize: { xs: "0.875rem", sm: "0.8rem" } };
 const formatError = (e: unknown) =>
   (e as any)?.response?.data?.detail || "Could not delete item.";
 
+/** Friendly load-failure message; never present a failed fetch as empty stock. */
+const loadErrorMessage = (e: unknown, what: string) => {
+  const err = e as any;
+  if (err?.code === "ECONNABORTED" || !err?.response) {
+    return `Could not load ${what} — the server took too long or could not be reached. Your stock data is safe; please retry.`;
+  }
+  return err.response?.data?.detail || `Could not load ${what}. Please retry.`;
+};
+
 export const Inventory = () => {
   const { data: saleableStock = [], isLoading, error, refetch: refetchSaleable } = useSaleableStock();
   const { data: rawMaterials = [], isLoading: rawMaterialsLoading, error: rawMaterialsError, refetch: refetchRaw } = useInventory();
-  const { data: orderDemand = [], isLoading: orderDemandLoading } = useOrderDemand();
-  const { data: packingMaterials = [], isLoading: packingLoading } = usePackingMaterials();
+  const { data: orderDemand = [], isLoading: orderDemandLoading, error: orderDemandError, refetch: refetchDemand } = useOrderDemand();
+  const { data: packingMaterials = [], isLoading: packingLoading, error: packingError, refetch: refetchPacking } = usePackingMaterials();
   const { data: allPurchases = [] } = useAllSupplierPurchases();
   const { data: allBatches = [] } = useBatches(200);
   const navigate = useNavigate();
@@ -146,10 +155,10 @@ export const Inventory = () => {
   const reorderItems = rawMaterials.filter((item: any) => item.min_stock > 0 && item.on_hand_qty <= item.min_stock);
 
   const summary: { label: string; value: number | null; tone?: "error" }[] = [
-    { label: "Saleable items", value: isLoading ? null : saleableStock.length },
-    { label: "Raw items", value: rawMaterialsLoading ? null : rawMaterials.length },
-    { label: "Low stock", value: rawMaterialsLoading ? null : lowItems.length, tone: lowItems.length > 0 ? "error" : undefined },
-    { label: "Shortages", value: orderDemandLoading ? null : shortageItems.length, tone: shortageItems.length > 0 ? "error" : undefined },
+    { label: "Saleable items", value: isLoading || error ? null : saleableStock.length },
+    { label: "Raw items", value: rawMaterialsLoading || rawMaterialsError ? null : rawMaterials.length },
+    { label: "Low stock", value: rawMaterialsLoading || rawMaterialsError ? null : lowItems.length, tone: lowItems.length > 0 ? "error" : undefined },
+    { label: "Shortages", value: orderDemandLoading || orderDemandError ? null : shortageItems.length, tone: shortageItems.length > 0 ? "error" : undefined },
   ];
 
   const saleableStatus = (item: any) => {
@@ -200,6 +209,9 @@ export const Inventory = () => {
         subtitle="Purchased saleable goods and packaged production stock appear here. Raw materials are tracked separately below."
       />
       {errorMsg && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMsg("")}>{errorMsg}</Alert>}
+      {orderDemandError && !orderDemandLoading && (
+        <ErrorState message={loadErrorMessage(orderDemandError, "pending-order demand (shortage figures may be missing)")} onRetry={() => refetchDemand()} />
+      )}
 
       {/* Summary */}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" }, gap: { xs: 1, sm: 2 }, mb: 2 }}>
@@ -238,7 +250,7 @@ export const Inventory = () => {
           </TableContainer>
         )
       ) : error ? (
-        <ErrorState message={(error as any).message} onRetry={() => refetchSaleable()} />
+        <ErrorState message={loadErrorMessage(error, "saleable inventory")} onRetry={() => refetchSaleable()} />
       ) : isMobile ? (
         <Stack spacing={1.5} sx={{ mb: 3 }}>
           {saleableStock.length ? saleableStock.map((item: any) => {
@@ -359,7 +371,7 @@ export const Inventory = () => {
           </TableContainer>
         )
       ) : rawMaterialsError ? (
-        <ErrorState message={(rawMaterialsError as any).message} onRetry={() => refetchRaw()} />
+        <ErrorState message={loadErrorMessage(rawMaterialsError, "raw materials")} onRetry={() => refetchRaw()} />
       ) : isMobile ? (
         <Stack spacing={1.5} sx={{ mb: 2 }}>
           {rawMaterials.length ? rawMaterials.map((item: any) => {
@@ -472,6 +484,8 @@ export const Inventory = () => {
             </Table>
           </TableContainer>
         )
+      ) : packingError ? (
+        <ErrorState message={loadErrorMessage(packingError, "packing materials")} onRetry={() => refetchPacking()} />
       ) : isMobile ? (
         <Stack spacing={1.5}>
           {packingMaterials.length ? packingMaterials.map((item: any) => {

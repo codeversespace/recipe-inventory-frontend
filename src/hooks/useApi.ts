@@ -458,6 +458,8 @@ export const useProductionBatches = (recipeId?: number, page = 1, pageSize = 10)
 /* ------------------------------------------------------------------ */
 /* Inventory                                                            */
 /* ------------------------------------------------------------------ */
+// NOTE: no initialData: [] on inventory hooks — it made loading/failed
+// fetches indistinguishable from genuinely empty stock.
 export const useInventory = () =>
   useQuery<any[], Error>({   // you can create a concrete interface later
     queryKey: ["inventory"],
@@ -465,7 +467,6 @@ export const useInventory = () =>
       const { data } = await api.get<any[]>("/report/inventory");
       return data;
     },
-    initialData: [],
   });
 
 export const useCustomers = () =>
@@ -602,13 +603,13 @@ export const usePackTypes = () =>
   useQuery<any[], Error>({ queryKey: ["packTypes"], queryFn: async () => (await api.get("/packing/types")).data, initialData: [] });
 
 export const usePackingMaterials = () =>
-  useQuery<any[], Error>({ queryKey: ["packingMaterials"], queryFn: async () => (await api.get("/packing/materials")).data, initialData: [] });
+  useQuery<any[], Error>({ queryKey: ["packingMaterials"], queryFn: async () => (await api.get("/packing/materials")).data });
 
 export const usePackagedStock = () =>
   useQuery<any[], Error>({ queryKey: ["packagedStock"], queryFn: async () => (await api.get("/packing/stock")).data, initialData: [] });
 
 export const useSaleableStock = () =>
-  useQuery<any[], Error>({ queryKey: ["saleableStock"], queryFn: async () => (await api.get("/packing/saleable")).data, initialData: [] });
+  useQuery<any[], Error>({ queryKey: ["saleableStock"], queryFn: async () => (await api.get("/packing/saleable")).data });
 
 export const useDeleteManualStockItem = () => {
   const qc = useQueryClient();
@@ -753,7 +754,7 @@ export const useUpdateOrderStatus = () => {
 };
 
 export const useOrderDemand = () =>
-  useQuery<any[], Error>({ queryKey: ["orderDemand"], queryFn: async () => (await api.get("/orders/demand")).data, initialData: [] });
+  useQuery<any[], Error>({ queryKey: ["orderDemand"], queryFn: async () => (await api.get("/orders/demand")).data });
 
 /* ------------------------------------------------------------------ */
 /* Processing                                                           */

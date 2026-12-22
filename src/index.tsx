@@ -15,7 +15,15 @@ const queryClient = new QueryClient({
       // refreshing often enough for stock and sales data.
       staleTime: 30_000,
       gcTime: 5 * 60_000,
-      retry: 1,
+      // Retry transient failures (cold-start timeouts, network drops, 5xx)
+      // twice with backoff. Never retry auth/client errors — those will not
+      // fix themselves and retrying only delays the real message.
+      retry: (failureCount, error: any) => {
+        if (failureCount >= 2) return false;
+        const status = error?.response?.status;
+        return status === undefined || status === 429 || status >= 500;
+      },
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     },
   },
 });
