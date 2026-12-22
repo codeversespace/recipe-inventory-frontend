@@ -31,6 +31,7 @@ const PackRow = ({ pack, canWrite, run }: { pack: StorefrontPack; canWrite: bool
   const [price, setPrice] = useState(String(pack.price_paise / 100));
   const [mrp, setMrp] = useState(pack.mrp_paise ? String(pack.mrp_paise / 100) : "");
   const [stockId, setStockId] = useState(pack.stock_item_id ? String(pack.stock_item_id) : "");
+  const [stockQty, setStockQty] = useState(String(pack.stock_qty_per_pack || 1));
   const [active, setActive] = useState(pack.is_active);
   useEffect(() => { setPrice(String(pack.price_paise / 100)); setActive(pack.is_active); }, [pack]);
   return (
@@ -40,12 +41,15 @@ const PackRow = ({ pack, canWrite, run }: { pack: StorefrontPack; canWrite: bool
       <TableCell><TextField size="small" label="MRP ₹" type="number" value={mrp} disabled={!canWrite} onChange={(e) => setMrp(e.target.value)} sx={{ width: 110 }} /></TableCell>
       <TableCell><TextField size="small" label="Stock item ID" type="number" value={stockId} disabled={!canWrite} onChange={(e) => setStockId(e.target.value)} sx={{ width: 130 }}
         helperText={stockId ? "" : "Link to enable stock deduct + inventory mirror"} /></TableCell>
+      <TableCell><TextField size="small" label="Stock qty per pack" type="number" value={stockQty} disabled={!canWrite} onChange={(e) => setStockQty(e.target.value)} sx={{ width: 130 }}
+        helperText="2-pack = 2" /></TableCell>
       <TableCell><Switch checked={active} disabled={!canWrite} onChange={(e) => setActive(e.target.checked)} /></TableCell>
       <TableCell>{canWrite && <Button size="small" variant="contained" disabled={update.isPending}
         onClick={() => run(() => update.mutateAsync({ id: pack.id, payload: {
           price_paise: Math.round(Number(price) * 100),
           mrp_paise: mrp ? Math.round(Number(mrp) * 100) : null,
           stock_item_id: stockId ? Number(stockId) : null,
+          stock_qty_per_pack: Math.max(1, Number(stockQty) || 1),
           is_active: active,
         } }), `${pack.sku} saved.`)}>Save</Button>}</TableCell>
     </TableRow>
@@ -60,7 +64,7 @@ const PacksTab = ({ canWrite }: { canWrite: boolean }) => {
   return (<Box>{node}
     <Alert severity="info" sx={{ mb: 2 }}>Website prices are controlled here. Link each pack to its inventory stock item ID so stock deducts and orders mirror into inventory.</Alert>
     <TableContainer component={Paper} sx={{ overflowX: "auto" }}><Table size="small" sx={{ minWidth: 760 }}>
-      <TableHead><TableRow>{["Pack", "Price", "MRP", "Inventory link", "Active", ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>)}</TableRow></TableHead>
+      <TableHead><TableRow>{["Pack", "Price", "MRP", "Inventory link", "Stock qty", "Active", ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>)}</TableRow></TableHead>
       <TableBody>{packs.map((p) => <PackRow key={p.id} pack={p} canWrite={canWrite} run={run} />)}</TableBody>
     </Table></TableContainer>
   </Box>);

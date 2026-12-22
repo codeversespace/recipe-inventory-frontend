@@ -14,7 +14,8 @@ export type StorefrontOrder = {
 export type StorefrontPack = {
   id: number; sku: string; name_en: string; name_hi?: string; grams: number; pack_count: number;
   price_paise: number; price_rupees: number; mrp_paise?: number | null;
-  stock_item_id?: number | null; sort_order: number; is_active: boolean;
+  stock_item_id?: number | null; stock_qty_per_pack?: number;
+  sort_order: number; is_active: boolean;
 };
 export type Review = {
   id: number; source: string; stars: number; title?: string; body?: string;
