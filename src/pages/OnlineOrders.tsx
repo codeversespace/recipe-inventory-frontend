@@ -7,7 +7,8 @@ import {
 import { PageHeader } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import {
-  useOnlineRates, useOnlineSummary, useSaveOnlineRates, useSettledSummary,
+  useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
+  useReturnLoss, useSaveOnlineRates, useSettledSummary,
 } from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
@@ -15,6 +16,13 @@ const VARIANT_LABEL: Record<string, string> = {
   "250": "250g", "350": "350g", "500": "2×250g", "700": "2×350g",
   "0": "Ads / service fees (settlement se kata)",
 };
+const RL_PRESETS = [
+  { key: "default", label: "Sab theek (default)", product: "full", box: "yes", carton: "partial" },
+  { key: "poora_kharab", label: "Poora package kharab, kuch reuse nahi", product: "missing", box: "no", carton: "no" },
+  { key: "product_missing", label: "Product missing, box/carton hai", product: "missing", box: "yes", carton: "yes" },
+  { key: "aadha", label: "Product aadha hai, box/carton hai", product: "half", box: "yes", carton: "partial" },
+  { key: "carton_nahi", label: "Carton nahi hai", product: "full", box: "yes", carton: "no" },
+];
 const PRESETS = [
   { label: "Aug–Dec 2026", from: "2026-08-01", to: "2026-12-31" },
   { label: "2026 poora saal", from: "2026-01-01", to: "2026-12-31" },
@@ -33,6 +41,17 @@ export const OnlineOrders = () => {
   const { data: oldSummary } = useOnlineSummary();
   const { data: rates } = useOnlineRates();
   const saveRates = useSaveOnlineRates();
+  const { data: returnLoss } = useReturnLoss();
+  const addReturnLoss = useAddReturnLoss();
+  const deleteReturnLoss = useDeleteReturnLoss();
+  const [rlDate, setRlDate] = useState(new Date().toISOString().slice(0, 10));
+  const [rlChannel, setRlChannel] = useState("flipkart");
+  const [rlVariant, setRlVariant] = useState(250);
+  const [rlQty, setRlQty] = useState("1");
+  const [rlPreset, setRlPreset] = useState("poora_kharab");
+  const [rlProduct, setRlProduct] = useState("missing");
+  const [rlBox, setRlBox] = useState("no");
+  const [rlCarton, setRlCarton] = useState("no");
   const [costKg, setCostKg] = useState("");
   const [packing, setPacking] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -41,6 +60,13 @@ export const OnlineOrders = () => {
       setPacking(Object.fromEntries(Object.entries(rates.packing).map(([k, v]) => [k, String(v)])));
     }
   }, [rates]);
+  const rlDefault = rates?.return_packing_loss ?? 6.4;
+  const rlProductFull = rlVariant * (rates?.product_cost_per_kg ?? 450) / 1000;
+  const rlLossPerOrder = Math.round((
+    (rlProduct === "missing" ? rlProductFull : rlProduct === "half" ? rlProductFull / 2 : 0)
+    + (rlBox === "yes" ? 0 : rlVariant >= 500 ? 30 : 15)
+    + (rlCarton === "yes" ? 0 : rlCarton === "partial" ? 2.4 : 8) + 3 + 1) * 100) / 100;
+  const rlExtraTotal = Math.round(Math.max(rlLossPerOrder - rlDefault, 0) * (Number(rlQty) || 0) * 100) / 100;
   const t = data?.totals;
   const g = oldSummary?.goal;
   return (
@@ -84,7 +110,7 @@ export const OnlineOrders = () => {
           <Card sx={{ flex: 1 }}><CardContent>
             <Typography variant="overline">Profit (settled)</Typography>
             <Typography variant="h4" color={t.profit >= 0 ? "success.main" : "error.main"}>{inr(t.profit)}</Typography>
-            <Typography color="text.secondary">Settlement − product − packing</Typography>
+            <Typography color="text.secondary">Settlement − product − packing{(t.return_loss_extra || 0) > 0 ? ` − return extra loss ${inr(t.return_loss_extra)}` : ""}</Typography>
           </CardContent></Card>
           <Card sx={{ flex: 1 }}><CardContent>
             <Typography variant="overline">Product bika</Typography>
@@ -155,6 +181,99 @@ export const OnlineOrders = () => {
           </Table></TableContainer>
         </Paper>
       </>)}
+
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Return Loss Entry</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Default hisaab waisa hi hai: har return par ₹{rlDefault} pehle se kata hai
+          (box reuse, carton 70% reuse). Yahan sirf wo return enter karo jisme isse
+          zyada loss hua — product missing/aadha/kharab ya packing reuse nahi hui.
+          Sirf extra loss profit se katega, double-count nahi hoga.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
+          {RL_PRESETS.map((pr) => (
+            <Chip key={pr.key} label={pr.label} clickable
+              color={rlPreset === pr.key ? "primary" : "default"}
+              onClick={() => { setRlPreset(pr.key); setRlProduct(pr.product); setRlBox(pr.box); setRlCarton(pr.carton); }} />
+          ))}
+        </Stack>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
+          <TextField label="Date" type="date" size="small" value={rlDate}
+            onChange={(e) => setRlDate(e.target.value)} />
+          <TextField label="Channel" select size="small" value={rlChannel}
+            onChange={(e) => setRlChannel(e.target.value)} sx={{ minWidth: 140 }}>
+            <MenuItem value="flipkart">Flipkart</MenuItem>
+            <MenuItem value="meesho">Meesho</MenuItem>
+          </TextField>
+          <TextField label="Variant" select size="small" value={rlVariant}
+            onChange={(e) => setRlVariant(Number(e.target.value))} sx={{ minWidth: 120 }}>
+            {[250, 350, 500, 700].map((v) => (
+              <MenuItem key={v} value={v}>{VARIANT_LABEL[String(v)]}</MenuItem>
+            ))}
+          </TextField>
+          <TextField label="Kitne orders" size="small" type="number" value={rlQty}
+            onChange={(e) => setRlQty(e.target.value)} sx={{ minWidth: 110 }} />
+          <TextField label="Product" select size="small" value={rlProduct}
+            onChange={(e) => { setRlProduct(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 170 }}>
+            <MenuItem value="full">Poora mila</MenuItem>
+            <MenuItem value="half">Aadha mila</MenuItem>
+            <MenuItem value="missing">Missing / kharab</MenuItem>
+          </TextField>
+          <TextField label="Box reuse" select size="small" value={rlBox}
+            onChange={(e) => { setRlBox(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 120 }}>
+            <MenuItem value="yes">Haan</MenuItem>
+            <MenuItem value="no">Nahi</MenuItem>
+          </TextField>
+          <TextField label="Carton reuse" select size="small" value={rlCarton}
+            onChange={(e) => { setRlCarton(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 140 }}>
+            <MenuItem value="yes">Haan</MenuItem>
+            <MenuItem value="partial">70% (default)</MenuItem>
+            <MenuItem value="no">Nahi</MenuItem>
+          </TextField>
+        </Stack>
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Loss per order: <b>₹{rlLossPerOrder.toLocaleString("en-IN")}</b> ·
+          isme ₹{rlDefault} pehle se kata hai, isliye profit se extra katega:
+          <b> ₹{rlExtraTotal.toLocaleString("en-IN")}</b> ({rlQty || 0} orders)
+        </Alert>
+        {canWrite && (
+          <Button variant="contained" disabled={addReturnLoss.isPending || rlExtraTotal <= 0}
+            onClick={() => addReturnLoss.mutate({
+              entry_date: rlDate, channel: rlChannel, variant_grams: rlVariant,
+              qty: Number(rlQty) || 1, preset: rlPreset, product_status: rlProduct,
+              box_reuse: rlBox, carton_reuse: rlCarton,
+            }, { onSuccess: () => setMsg("Return loss entry save ho gayi, profit update ho gaya.") })}>
+            Return loss save karo
+          </Button>
+        )}
+        {returnLoss && returnLoss.length > 0 && (
+          <TableContainer sx={{ mt: 2 }}><Table size="small">
+            <TableHead><TableRow>
+              <TableCell>Date</TableCell><TableCell>Channel</TableCell><TableCell>Variant</TableCell>
+              <TableCell align="right">Orders</TableCell><TableCell>Haalat</TableCell>
+              <TableCell align="right">Loss/order</TableCell><TableCell align="right">Extra kata</TableCell>
+              <TableCell />
+            </TableRow></TableHead>
+            <TableBody>
+              {returnLoss.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell>{e.entry_date}</TableCell>
+                  <TableCell>{e.channel}</TableCell>
+                  <TableCell>{VARIANT_LABEL[String(e.variant_grams)] || `${e.variant_grams}g`}</TableCell>
+                  <TableCell align="right">{e.qty}</TableCell>
+                  <TableCell>{e.product_status === "missing" ? "Product missing" : e.product_status === "half" ? "Product aadha" : "Product poora"}
+                    {e.box_reuse === "no" ? ", box gaya" : ""}{e.carton_reuse === "no" ? ", carton gaya" : ""}</TableCell>
+                  <TableCell align="right">₹{e.loss_per_order}</TableCell>
+                  <TableCell align="right">{inr(e.extra_loss_total)}</TableCell>
+                  <TableCell align="right">{canWrite && (
+                    <Button size="small" color="error" onClick={() => deleteReturnLoss.mutate(e.id)}>Delete</Button>
+                  )}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table></TableContainer>
+        )}
+      </Paper>
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Rates (cost settings)</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

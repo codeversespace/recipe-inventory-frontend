@@ -34,12 +34,13 @@ export const useDeleteOnlineEntry = () => {
 };
 
 export type SettledBucket = { settlement: number; product_cost: number; packing_cost: number;
-  profit: number; delivered: number; returns: number; kg: number; return_pct?: number };
+  profit: number; delivered: number; returns: number; kg: number; return_pct?: number;
+  return_loss_extra?: number };
 export type SettledSummary = { from: string; to: string; channel: string; totals: SettledBucket;
   by_channel: Record<string, SettledBucket>;
   by_month: ({ month: string } & SettledBucket)[];
   by_variant: Record<string, SettledBucket>; entries: number };
-export type OnlineRates = { product_cost_per_kg: number; packing: Record<string, number> };
+export type OnlineRates = { product_cost_per_kg: number; packing: Record<string, number>; return_packing_loss?: number };
 export const useSettledSummary = (from: string, to: string, channel: string) =>
   useQuery<SettledSummary, Error>({ queryKey: ["settledSummary", from, to, channel],
     queryFn: async () => (await api.get("/online-orders/settled-summary",
@@ -52,4 +53,26 @@ export const useSaveOnlineRates = () => {
   return useMutation({ mutationFn: async (body: OnlineRates) =>
       (await api.put("/online-orders/rates", body)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["onlineRates"] }) });
+};
+
+export type ReturnLossEntry = { id: number; entry_date: string; channel: string;
+  variant_grams: number; qty: number; preset?: string | null; product_status: string;
+  box_reuse: string; carton_reuse: string; loss_per_order: number;
+  extra_loss_total: number; note?: string | null };
+export const useReturnLoss = () =>
+  useQuery<ReturnLossEntry[], Error>({ queryKey: ["returnLoss"],
+    queryFn: async () => (await api.get("/online-orders/return-loss")).data });
+export const useAddReturnLoss = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async (body: any) =>
+      (await api.post("/online-orders/return-loss", body)).data,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["returnLoss"] });
+      qc.invalidateQueries({ queryKey: ["settledSummary"] }); } });
+};
+export const useDeleteReturnLoss = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async (id: number) =>
+      (await api.delete(`/online-orders/return-loss/${id}`)).data,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["returnLoss"] });
+      qc.invalidateQueries({ queryKey: ["settledSummary"] }); } });
 };
