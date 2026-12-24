@@ -54,6 +54,19 @@ export const OnlineOrders = () => {
       </Stack>
 
       <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
+        <Card sx={{ flex: 1 }}><CardContent>
+          <Typography variant="overline">Settled (paisa aa chuka)</Typography>
+          <Typography variant="h5">{inr(summary.settled?.settlement)} settlement</Typography>
+          <Typography color="text.secondary">{summary.settled?.orders || 0} orders · {summary.settled?.kg || 0} kg · cost {inr(summary.settled?.cost)} · profit {inr(summary.settled?.profit)}</Typography>
+        </CardContent></Card>
+        <Card sx={{ flex: 1 }}><CardContent>
+          <Typography variant="overline">Upcoming / Estimated (settlement baaki)</Typography>
+          <Typography variant="h5">{inr(summary.upcoming?.settlement)} expected</Typography>
+          <Typography color="text.secondary">{summary.upcoming?.orders || 0} orders · {summary.upcoming?.kg || 0} kg · cost {inr(summary.upcoming?.cost)} · expected profit {inr(summary.upcoming?.profit)}</Typography>
+        </CardContent></Card>
+      </Stack>
+
+      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
         {CHANNELS.filter((c) => summary.by_channel[c]).map((c) => (
           <Card key={c} sx={{ flex: 1 }}><CardContent>
             <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />

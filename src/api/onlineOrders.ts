@@ -10,6 +10,8 @@ export type OnlineEntry = {
 export type OnlineSummary = {
   goal: { target: number; start: string; end: string; days_elapsed: number; days_remaining: number;
     online_profit_cycle: number; online_orders_cycle: number; note: string };
+  settled: { orders: number; settlement: number; cost: number; profit: number; kg: number };
+  upcoming: { orders: number; settlement: number; cost: number; profit: number; kg: number };
   today: { date: string; orders: number; profit: number };
   by_channel: Record<string, { orders: number; profit: number; kg: number }>;
   by_day: { date: string; orders: number; profit: number }[];
