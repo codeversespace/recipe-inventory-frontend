@@ -133,7 +133,7 @@ export const OnlineOrders = () => {
           </TableBody>
         </Table></TableContainer>
         <Typography variant="caption" color="text.secondary">
-          Profit estimated hai: settlement − (₹450/kg product + ₹27 packing). Returns/ads abhi isme nahi ghate.
+          Profit estimated hai: settlement − (₹450/kg product + packing ₹27 single / ₹42 double). Returns/ads abhi isme nahi ghate.
         </Typography>
       </Paper>
     </Box>
