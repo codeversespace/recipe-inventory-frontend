@@ -71,7 +71,8 @@ export const OnlineOrders = () => {
           <Card key={c} sx={{ flex: 1 }}><CardContent>
             <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />
             <Typography variant="h6">{summary.by_channel[c].orders} orders · {summary.by_channel[c].kg} kg</Typography>
-            <Typography color="text.secondary">Profit {inr(summary.by_channel[c].profit)}</Typography>
+            <Typography color="text.secondary">Settled (Aug–ab tak): {summary.by_channel[c].settled_orders || 0} orders · profit {inr(summary.by_channel[c].settled_profit)}</Typography>
+            <Typography color="text.secondary">Upcoming (printed): {summary.by_channel[c].upcoming_orders || 0} orders · expected profit {inr(summary.by_channel[c].upcoming_profit)}</Typography>
           </CardContent></Card>
         ))}
       </Stack>
