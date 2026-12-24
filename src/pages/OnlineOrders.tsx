@@ -99,7 +99,7 @@ export const OnlineOrders = () => {
         </Stack>
         {channel === "all" && data && (
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
-            {Object.entries(data.by_channel).map(([c, b]) => (
+            {(Object.entries(data.by_channel) as [string, any][]).map(([c, b]) => (
               <Card key={c} sx={{ flex: 1 }}><CardContent>
                 <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />
                 <Typography variant="h6">{inr(b.settlement)} settlement · profit {inr(b.profit)}</Typography>
@@ -142,7 +142,7 @@ export const OnlineOrders = () => {
               <TableCell align="right">Returns</TableCell>
             </TableRow></TableHead>
             <TableBody>
-              {Object.entries(data?.by_variant || {}).map(([v, b]) => (
+              {(Object.entries(data?.by_variant || {}) as [string, any][]).map(([v, b]) => (
                 <TableRow key={v}>
                   <TableCell>{VARIANT_LABEL[v] || `${v}g`}</TableCell>
                   <TableCell align="right">{inr(b.settlement)}</TableCell>
