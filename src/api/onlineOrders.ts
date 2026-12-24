@@ -76,3 +76,19 @@ export const useDeleteReturnLoss = () => {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["returnLoss"] });
       qc.invalidateQueries({ queryKey: ["settledSummary"] }); } });
 };
+
+export type ReportPreview = { channel: string; date_from: string; date_to: string;
+  rows: number; skipped: number; settlement: number; delivered: number;
+  returns: number; replace_existing: number; saved_rows?: number };
+const reportForm = (file: File) => { const fd = new FormData(); fd.append("file", file); return fd; };
+export const useReportPreview = () =>
+  useMutation<ReportPreview, Error, File>({ mutationFn: async (file) =>
+    (await api.post("/online-orders/report-preview", reportForm(file),
+      { headers: { "Content-Type": "multipart/form-data" } })).data });
+export const useReportConfirm = () => {
+  const qc = useQueryClient();
+  return useMutation<ReportPreview, Error, File>({ mutationFn: async (file) =>
+      (await api.post("/online-orders/report-confirm", reportForm(file),
+        { headers: { "Content-Type": "multipart/form-data" } })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["settledSummary"] }) });
+};

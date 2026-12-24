@@ -8,7 +8,8 @@ import { PageHeader } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import {
   useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
-  useReturnLoss, useSaveOnlineRates, useSettledSummary,
+  useReportConfirm, useReportPreview, useReturnLoss, useSaveOnlineRates,
+  useSettledSummary,
 } from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
@@ -52,6 +53,10 @@ export const OnlineOrders = () => {
   const [rlProduct, setRlProduct] = useState("missing");
   const [rlBox, setRlBox] = useState("no");
   const [rlCarton, setRlCarton] = useState("no");
+  const reportPreview = useReportPreview();
+  const reportConfirm = useReportConfirm();
+  const [reportFile, setReportFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<any>(null);
   const [costKg, setCostKg] = useState("");
   const [packing, setPacking] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -181,6 +186,55 @@ export const OnlineOrders = () => {
           </Table></TableContainer>
         </Paper>
       </>)}
+
+      {canWrite && (
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Report Upload (Flipkart / Meesho)</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Flipkart Settled Transactions (XLSX) ya Meesho Previous Payment (ZIP/XLSX)
+          upload karo. Data payment-date wise save hoga, isliye koi bhi date range
+          exact chalega — month-wise, date-wise sab. Pehle preview dikhega; Confirm
+          karne par usi channel ki overlapping purani entries replace ho jayengi,
+          double-count nahi hoga.
+        </Typography>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2, alignItems: "center" }}>
+          <Button variant="outlined" component="label">
+            {reportFile ? reportFile.name : "Report file chuno"}
+            <input type="file" hidden accept=".xlsx,.xlsm,.zip"
+              onChange={(e) => { setReportFile(e.target.files?.[0] || null); setPreview(null); }} />
+          </Button>
+          <Button variant="contained" disabled={!reportFile || reportPreview.isPending}
+            onClick={() => reportFile && reportPreview.mutate(reportFile, {
+              onSuccess: (d) => setPreview(d),
+              onError: (e: any) => setMsg(e?.response?.data?.detail || "Report parse nahi hui — sahi report upload karo."),
+            })}>
+            {reportPreview.isPending ? "Padh raha hai…" : "Preview dekho"}
+          </Button>
+        </Stack>
+        {preview && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <b>{preview.channel === "flipkart" ? "Flipkart" : "Meesho"}</b> report:{" "}
+            {preview.date_from} se {preview.date_to} · Settlement {inr(preview.settlement)} ·{" "}
+            Delivered {preview.delivered} · Returns {preview.returns} ·{" "}
+            {preview.rows} date-wise rows
+            {preview.skipped ? ` · ${preview.skipped} rows skip (unknown SKU/date)` : ""}.
+            Confirm karne par purani {preview.replace_existing} overlapping entries
+            replace hongi.
+            <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+              <Button variant="contained" color="success" disabled={reportConfirm.isPending}
+                onClick={() => reportFile && reportConfirm.mutate(reportFile, {
+                  onSuccess: (d) => { setPreview(null); setReportFile(null);
+                    setMsg(`Report save ho gayi: ${d.channel} ${d.date_from} se ${d.date_to}, settlement ${inr(d.settlement)}, ${d.saved_rows} date-wise rows. Upar date range badal kar check karo.`); },
+                  onError: (e: any) => setMsg(e?.response?.data?.detail || "Save nahi hua, dobara try karo."),
+                })}>
+                {reportConfirm.isPending ? "Save ho raha hai…" : "Confirm — save karo"}
+              </Button>
+              <Button variant="text" onClick={() => setPreview(null)}>Cancel</Button>
+            </Stack>
+          </Alert>
+        )}
+      </Paper>
+      )}
 
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Return Loss Entry</Typography>
