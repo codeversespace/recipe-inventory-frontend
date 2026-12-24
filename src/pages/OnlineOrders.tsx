@@ -52,7 +52,7 @@ export const OnlineOrders = () => {
         Goal ₹1,00,000 · cycle {g.start} se {g.end} · {g.days_elapsed} din hue, {g.days_remaining} din baaki
       </Typography>}
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <Stack direction="row" spacing={1}>
             {PRESETS.map((p) => (
               <Chip key={p.label} label={p.label} clickable
@@ -161,7 +161,7 @@ export const OnlineOrders = () => {
           Rate badalne par sirf aage ke settlements par naya rate lagega. Purana profit
           database me stored hai, rate change se purani values nahi badlengi.
         </Typography>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <TextField label="Product cost ₹/kg" size="small" type="number" value={costKg}
             onChange={(e) => setCostKg(e.target.value)} disabled={!canWrite} />
           {["250", "500", "350", "700"].map((v) => (
