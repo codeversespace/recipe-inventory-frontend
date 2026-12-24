@@ -53,7 +53,7 @@ export const OnlineOrders = () => {
       </Typography>}
       <Paper sx={{ p: 2, mb: 2 }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={1}>
             {PRESETS.map((p) => (
               <Chip key={p.label} label={p.label} clickable
                 color={from === p.from && to === p.to ? "primary" : "default"}
@@ -61,9 +61,9 @@ export const OnlineOrders = () => {
             ))}
           </Stack>
           <TextField label="From" type="date" size="small" value={from}
-            onChange={(e) => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} />
+            onChange={(e) => setFrom(e.target.value)} />
           <TextField label="To" type="date" size="small" value={to}
-            onChange={(e) => setTo(e.target.value)} InputLabelProps={{ shrink: true }} />
+            onChange={(e) => setTo(e.target.value)} />
           <TextField label="Channel" select size="small" value={channel}
             onChange={(e) => setChannel(e.target.value)} sx={{ minWidth: 170 }}>
             <MenuItem value="all">All (Flipkart + Meesho)</MenuItem>
