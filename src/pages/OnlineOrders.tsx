@@ -1,142 +1,196 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, LinearProgress,
-  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, MenuItem, Paper,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  TextField, Typography,
 } from "@mui/material";
 import { PageHeader } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
-import { useAddOnlineEntry, useDeleteOnlineEntry, useOnlineEntries, useOnlineSummary } from "../api/onlineOrders";
+import {
+  useOnlineRates, useOnlineSummary, useSaveOnlineRates, useSettledSummary,
+} from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
-const CHANNELS = ["flipkart", "meesho", "website", "amazon", "local"];
-const GRAMS = [250, 350, 500, 700];
+const VARIANT_LABEL: Record<string, string> = {
+  "250": "250g", "350": "350g", "500": "2×250g", "700": "2×350g",
+  "0": "Ads / service fees (settlement se kata)",
+};
+const PRESETS = [
+  { label: "Aug–Dec 2026", from: "2026-08-01", to: "2026-12-31" },
+  { label: "2026 poora saal", from: "2026-01-01", to: "2026-12-31" },
+  { label: "December 2026", from: "2026-12-01", to: "2026-12-31" },
+  { label: "November 2026", from: "2026-11-01", to: "2026-11-30" },
+];
 
 export const OnlineOrders = () => {
   const { user } = useAuth();
   const canWrite = user?.role === "super_admin" || user?.role === "admin";
-  const { data: summary, isLoading, error } = useOnlineSummary();
-  const { data: entries = [] } = useOnlineEntries();
-  const add = useAddOnlineEntry();
-  const del = useDeleteOnlineEntry();
-  const [channel, setChannel] = useState("flipkart");
-  const [grams, setGrams] = useState(250);
-  const [qty, setQty] = useState(1);
+  const [from, setFrom] = useState("2026-08-01");
+  const [to, setTo] = useState("2026-12-31");
+  const [channel, setChannel] = useState("all");
   const [msg, setMsg] = useState("");
-
-  if (isLoading) return <Box sx={{ display: "grid", placeItems: "center", minHeight: 300 }}><CircularProgress /></Box>;
-  if (error || !summary) return <Alert severity="error">Online orders data load nahi hua. Dobara try karein.</Alert>;
-
-  const g = summary.goal;
-  const pct = Math.min(100, (g.online_profit_cycle / g.target) * 100);
-  const perDayNeeded = g.days_remaining > 0 ? (g.target - g.online_profit_cycle) / g.days_remaining : 0;
-
+  const { data, isLoading, error } = useSettledSummary(from, to, channel);
+  const { data: oldSummary } = useOnlineSummary();
+  const { data: rates } = useOnlineRates();
+  const saveRates = useSaveOnlineRates();
+  const [costKg, setCostKg] = useState("");
+  const [packing, setPacking] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (rates) {
+      setCostKg(String(rates.product_cost_per_kg));
+      setPacking(Object.fromEntries(Object.entries(rates.packing).map(([k, v]) => [k, String(v)])));
+    }
+  }, [rates]);
+  const t = data?.totals;
+  const g = oldSummary?.goal;
   return (
     <Box>
-      <PageHeader title="Online Orders" subtitle="Flipkart · Meesho · Website — orders aur estimated profit ek jagah. Daily label runs se apne aap update hota hai." />
+      <PageHeader title="Online Orders — Settled Profit"
+        subtitle="Sirf settled amount par hisaab: Flipkart + Meesho ek jagah. Period chuno, profit / product / return dekho." />
       {msg && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMsg("")}>{msg}</Alert>}
-
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
-        <Card sx={{ flex: 2 }}><CardContent>
-          <Typography variant="overline">₹1,00,000 Goal — Online Profit (cycle {g.start} → {g.end})</Typography>
-          <Typography variant="h4">{inr(g.online_profit_cycle)} <Typography component="span" color="text.secondary">/ {inr(g.target)}</Typography></Typography>
-          <LinearProgress variant="determinate" value={pct} sx={{ my: 1.5, height: 10, borderRadius: 5 }} />
-          <Typography variant="body2" color="text.secondary">
-            {g.days_elapsed} din hue · {g.days_remaining} din bache · {g.online_orders_cycle} online orders ·
-            baaki ke liye roz ~{inr(perDayNeeded)} profit chahiye (local profit alag, inventory sales me hai)
-          </Typography>
-        </CardContent></Card>
-        <Card sx={{ flex: 1 }}><CardContent>
-          <Typography variant="overline">Aaj ({summary.today.date})</Typography>
-          <Typography variant="h4">{summary.today.orders} orders</Typography>
-          <Typography variant="body1">Estimated profit {inr(summary.today.profit)}</Typography>
-        </CardContent></Card>
-      </Stack>
-
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
-        <Card sx={{ flex: 1 }}><CardContent>
-          <Typography variant="overline">Settled (paisa aa chuka)</Typography>
-          <Typography variant="h5">{inr(summary.settled?.settlement)} settlement</Typography>
-          <Typography color="text.secondary">{summary.settled?.orders || 0} orders · {summary.settled?.kg || 0} kg · cost {inr(summary.settled?.cost)} · profit {inr(summary.settled?.profit)}</Typography>
-        </CardContent></Card>
-        <Card sx={{ flex: 1 }}><CardContent>
-          <Typography variant="overline">Upcoming / Estimated (settlement baaki)</Typography>
-          <Typography variant="h5">{inr(summary.upcoming?.settlement)} expected</Typography>
-          <Typography color="text.secondary">{summary.upcoming?.orders || 0} orders · {summary.upcoming?.kg || 0} kg · cost {inr(summary.upcoming?.cost)} · expected profit {inr(summary.upcoming?.profit)}</Typography>
-        </CardContent></Card>
-      </Stack>
-
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
-        {CHANNELS.filter((c) => summary.by_channel[c]).map((c) => (
-          <Card key={c} sx={{ flex: 1 }}><CardContent>
-            <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />
-            <Typography variant="h6">{summary.by_channel[c].orders} orders · {summary.by_channel[c].kg} kg</Typography>
-            <Typography color="text.secondary">Settled (Aug–ab tak): {summary.by_channel[c].settled_orders || 0} orders · profit {inr(summary.by_channel[c].settled_profit)}</Typography>
-            <Typography color="text.secondary">Upcoming (printed): {summary.by_channel[c].upcoming_orders || 0} orders · expected profit {inr(summary.by_channel[c].upcoming_profit)}</Typography>
-          </CardContent></Card>
-        ))}
-      </Stack>
-
-      {canWrite && (
-        <Paper sx={{ p: 2, mb: 2 }}>
-          <Typography variant="subtitle1" sx={{ mb: 1 }}>Manual entry (return/ads loss ke liye quantity ke saath negative profit entry baad me)</Typography>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField select label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} sx={{ minWidth: 150 }}>
-              {CHANNELS.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-            </TextField>
-            <TextField select label="Grams / order" value={grams} onChange={(e) => setGrams(Number(e.target.value))} sx={{ minWidth: 150 }}>
-              {GRAMS.map((v) => <MenuItem key={v} value={v}>{v}g{v === 500 ? " (2×250)" : v === 700 ? " (2×350)" : ""}</MenuItem>)}
-            </TextField>
-            <TextField label="Orders" type="number" value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} sx={{ width: 120 }} />
-            <Button variant="contained" disabled={add.isPending}
-              onClick={() => add.mutate({ channel, grams_per_order: grams, quantity: qty, source: "manual" },
-                { onSuccess: () => setMsg("Entry jud gayi.") })}>
-              Add
-            </Button>
+      {g && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Goal ₹1,00,000 · cycle {g.start} se {g.end} · {g.days_elapsed} din hue, {g.days_remaining} din baaki
+      </Typography>}
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {PRESETS.map((p) => (
+              <Chip key={p.label} label={p.label} clickable
+                color={from === p.from && to === p.to ? "primary" : "default"}
+                onClick={() => { setFrom(p.from); setTo(p.to); }} />
+            ))}
           </Stack>
+          <TextField label="From" type="date" size="small" value={from}
+            onChange={(e) => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} />
+          <TextField label="To" type="date" size="small" value={to}
+            onChange={(e) => setTo(e.target.value)} InputLabelProps={{ shrink: true }} />
+          <TextField label="Channel" select size="small" value={channel}
+            onChange={(e) => setChannel(e.target.value)} sx={{ minWidth: 170 }}>
+            <MenuItem value="all">All (Flipkart + Meesho)</MenuItem>
+            <MenuItem value="flipkart">Flipkart</MenuItem>
+            <MenuItem value="meesho">Meesho</MenuItem>
+          </TextField>
+        </Stack>
+      </Paper>
+      {isLoading && <Box sx={{ display: "grid", placeItems: "center", minHeight: 200 }}><CircularProgress /></Box>}
+      {error && <Alert severity="error">Settled data load nahi hua. Dobara try karein.</Alert>}
+      {t && (<>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
+          <Card sx={{ flex: 1 }}><CardContent>
+            <Typography variant="overline">Settlement (bank me aaya)</Typography>
+            <Typography variant="h4">{inr(t.settlement)}</Typography>
+            <Typography color="text.secondary">Product cost {inr(t.product_cost)} · Packing {inr(t.packing_cost)}</Typography>
+          </CardContent></Card>
+          <Card sx={{ flex: 1 }}><CardContent>
+            <Typography variant="overline">Profit (settled)</Typography>
+            <Typography variant="h4" color={t.profit >= 0 ? "success.main" : "error.main"}>{inr(t.profit)}</Typography>
+            <Typography color="text.secondary">Settlement − product − packing</Typography>
+          </CardContent></Card>
+          <Card sx={{ flex: 1 }}><CardContent>
+            <Typography variant="overline">Product bika</Typography>
+            <Typography variant="h4">{t.delivered.toLocaleString("en-IN")} orders</Typography>
+            <Typography color="text.secondary">{t.kg} kg delivered</Typography>
+          </CardContent></Card>
+          <Card sx={{ flex: 1 }}><CardContent>
+            <Typography variant="overline">Returns</Typography>
+            <Typography variant="h4">{t.returns.toLocaleString("en-IN")}</Typography>
+            <Typography color="text.secondary">{t.return_pct}% of dispatched</Typography>
+          </CardContent></Card>
+        </Stack>
+        {channel === "all" && data && (
+          <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
+            {Object.entries(data.by_channel).map(([c, b]) => (
+              <Card key={c} sx={{ flex: 1 }}><CardContent>
+                <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />
+                <Typography variant="h6">{inr(b.settlement)} settlement · profit {inr(b.profit)}</Typography>
+                <Typography color="text.secondary">{b.delivered} delivered · {b.kg} kg · {b.returns} returns</Typography>
+              </CardContent></Card>
+            ))}
+          </Stack>
+        )}
+        <Paper sx={{ p: 2, mb: 2 }}>
+          <Typography variant="h6" sx={{ mb: 1 }}>Month-wise</Typography>
+          <TableContainer><Table size="small">
+            <TableHead><TableRow>
+              <TableCell>Month</TableCell><TableCell align="right">Settlement</TableCell>
+              <TableCell align="right">Profit</TableCell><TableCell align="right">Delivered</TableCell>
+              <TableCell align="right">Kg</TableCell><TableCell align="right">Returns</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {data?.by_month.map((m) => (
+                <TableRow key={m.month}>
+                  <TableCell>{m.month}</TableCell>
+                  <TableCell align="right">{inr(m.settlement)}</TableCell>
+                  <TableCell align="right">{inr(m.profit)}</TableCell>
+                  <TableCell align="right">{m.delivered}</TableCell>
+                  <TableCell align="right">{m.kg}</TableCell>
+                  <TableCell align="right">{m.returns}</TableCell>
+                </TableRow>
+              ))}
+              {data?.by_month.length === 0 && (
+                <TableRow><TableCell colSpan={6}>Is period me koi settled entry nahi hai.</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table></TableContainer>
+        </Paper>
+        <Paper sx={{ p: 2, mb: 2 }}>
+          <Typography variant="h6" sx={{ mb: 1 }}>Variant-wise</Typography>
+          <TableContainer><Table size="small">
+            <TableHead><TableRow>
+              <TableCell>Variant</TableCell><TableCell align="right">Settlement</TableCell>
+              <TableCell align="right">Profit</TableCell><TableCell align="right">Delivered</TableCell>
+              <TableCell align="right">Returns</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {Object.entries(data?.by_variant || {}).map(([v, b]) => (
+                <TableRow key={v}>
+                  <TableCell>{VARIANT_LABEL[v] || `${v}g`}</TableCell>
+                  <TableCell align="right">{inr(b.settlement)}</TableCell>
+                  <TableCell align="right">{inr(b.profit)}</TableCell>
+                  <TableCell align="right">{b.delivered}</TableCell>
+                  <TableCell align="right">{b.returns}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table></TableContainer>
+        </Paper>
+      </>)}
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Rates (cost settings)</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Rate badalne par sirf aage ke settlements par naya rate lagega. Purana profit
+          database me stored hai, rate change se purani values nahi badlengi.
+        </Typography>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
+          <TextField label="Product cost ₹/kg" size="small" type="number" value={costKg}
+            onChange={(e) => setCostKg(e.target.value)} disabled={!canWrite} />
+          {["250", "500", "350", "700"].map((v) => (
+            <TextField key={v} label={`Packing ${VARIANT_LABEL[v]} ₹`} size="small" type="number"
+              value={packing[v] || ""} disabled={!canWrite}
+              onChange={(e) => setPacking({ ...packing, [v]: e.target.value })} />
+          ))}
+          {canWrite && (
+            <Button variant="contained" disabled={saveRates.isPending}
+              onClick={() => saveRates.mutate({
+                product_cost_per_kg: Number(costKg) || 0,
+                packing: Object.fromEntries(Object.entries(packing).map(([k, v]) => [k, Number(v) || 0])),
+              }, { onSuccess: () => setMsg("Rates save ho gaye. Aage ke settlements par naya rate lagega.") })}>
+              Rates save karo
+            </Button>
+          )}
+        </Stack>
+      </Paper>
+      {oldSummary && (
+        <Paper sx={{ p: 2 }}>
+          <Typography variant="h6" sx={{ mb: 1 }}>Upcoming (estimate, settled nahi)</Typography>
+          <Typography color="text.secondary">
+            Printed orders jinka settlement abhi nahi aaya: {oldSummary.upcoming.orders} orders ·
+            expected settlement {inr(oldSummary.upcoming.settlement)} ·
+            expected profit {inr(oldSummary.upcoming.profit)}. Ye sirf estimate hai,
+            upar wale settled profit me shamil nahi.
+          </Typography>
         </Paper>
       )}
-
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <Typography variant="subtitle1" sx={{ mb: 1 }}>Roz ka hisaab</Typography>
-        <TableContainer><Table size="small">
-          <TableHead><TableRow><TableCell>Date</TableCell><TableCell align="right">Orders</TableCell><TableCell align="right">Profit</TableCell></TableRow></TableHead>
-          <TableBody>
-            {[...summary.by_day].reverse().map((d) => (
-              <TableRow key={d.date}><TableCell>{d.date}</TableCell><TableCell align="right">{d.orders}</TableCell><TableCell align="right">{inr(d.profit)}</TableCell></TableRow>
-            ))}
-            {summary.by_day.length === 0 && <TableRow><TableCell colSpan={3}>Abhi koi entry nahi — daily runs se aayegi.</TableCell></TableRow>}
-          </TableBody>
-        </Table></TableContainer>
-      </Paper>
-
-      <Paper sx={{ p: 2 }}>
-        <Typography variant="subtitle1" sx={{ mb: 1 }}>Entries (pichhle 31 din)</Typography>
-        <TableContainer><Table size="small">
-          <TableHead><TableRow>
-            <TableCell>Date</TableCell><TableCell>Channel</TableCell><TableCell>Order / SKU</TableCell>
-            <TableCell align="right">Qty</TableCell><TableCell align="right">Settlement</TableCell>
-            <TableCell align="right">Cost</TableCell><TableCell align="right">Profit</TableCell><TableCell />
-          </TableRow></TableHead>
-          <TableBody>
-            {entries.map((e) => (
-              <TableRow key={e.id}>
-                <TableCell>{e.entry_date}</TableCell>
-                <TableCell><Chip label={e.channel} size="small" /></TableCell>
-                <TableCell>{e.order_ref || e.sku || `${e.grams_per_order}g`}</TableCell>
-                <TableCell align="right">{e.quantity}</TableCell>
-                <TableCell align="right">{inr(e.settlement_per_order)}</TableCell>
-                <TableCell align="right">{inr(e.cost_per_order)}</TableCell>
-                <TableCell align="right">{inr(e.profit_total)}</TableCell>
-                <TableCell align="right">{canWrite && <Button size="small" color="error" onClick={() => del.mutate(e.id)}>Delete</Button>}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table></TableContainer>
-        <Typography variant="caption" color="text.secondary">
-          Profit estimated hai: settlement − (₹450/kg product + packing ₹27 single / ₹42 double). Returns/ads abhi isme nahi ghate.
-        </Typography>
-      </Paper>
     </Box>
   );
 };

@@ -32,3 +32,24 @@ export const useDeleteOnlineEntry = () => {
   return useMutation({ mutationFn: async (id: number) => (await api.delete(`/online-orders/entries/${id}`)).data,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["onlineSummary"] }); qc.invalidateQueries({ queryKey: ["onlineEntries"] }); } });
 };
+
+export type SettledBucket = { settlement: number; product_cost: number; packing_cost: number;
+  profit: number; delivered: number; returns: number; kg: number; return_pct?: number };
+export type SettledSummary = { from: string; to: string; channel: string; totals: SettledBucket;
+  by_channel: Record<string, SettledBucket>;
+  by_month: ({ month: string } & SettledBucket)[];
+  by_variant: Record<string, SettledBucket>; entries: number };
+export type OnlineRates = { product_cost_per_kg: number; packing: Record<string, number> };
+export const useSettledSummary = (from: string, to: string, channel: string) =>
+  useQuery<SettledSummary, Error>({ queryKey: ["settledSummary", from, to, channel],
+    queryFn: async () => (await api.get("/online-orders/settled-summary",
+      { params: { from, to, channel } })).data });
+export const useOnlineRates = () =>
+  useQuery<OnlineRates, Error>({ queryKey: ["onlineRates"],
+    queryFn: async () => (await api.get("/online-orders/rates")).data });
+export const useSaveOnlineRates = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async (body: OnlineRates) =>
+      (await api.put("/online-orders/rates", body)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["onlineRates"] }) });
+};
