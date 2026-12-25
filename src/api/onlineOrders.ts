@@ -92,3 +92,27 @@ export const useReportConfirm = () => {
         { headers: { "Content-Type": "multipart/form-data" } })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settledSummary"] }) });
 };
+
+export type UpcomingSummary = {
+  total: { orders: number; kg: number; cost: number; expected: number; profit: number };
+  by_day: { date: string; orders: number; kg: number; cost: number;
+            expected: number; profit: number; flipkart: number; meesho: number }[];
+};
+export const useUpcomingSummary = () =>
+  useQuery<UpcomingSummary, Error>({ queryKey: ["upcomingSummary"],
+    queryFn: async () => (await api.get("/online-orders/upcoming-summary")).data });
+export const useLabelsProcess = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, perSheet }: { file: File; perSheet: number }) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("per_sheet", String(perSheet));
+      const res = await api.post("/online-orders/labels-process", fd,
+        { responseType: "blob" });
+      return { blob: res.data as Blob, headers: res.headers as Record<string, string> };
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["upcomingSummary"] });
+      qc.invalidateQueries({ queryKey: ["onlineSummary"] }); },
+  });
+};

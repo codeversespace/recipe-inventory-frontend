@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
   useReportConfirm, useReportPreview, useReturnLoss, useSaveOnlineRates,
-  useSettledSummary,
+  useSettledSummary, useUpcomingSummary, useLabelsProcess,
 } from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
@@ -54,6 +54,10 @@ export const OnlineOrders = () => {
   const [rlBox, setRlBox] = useState("no");
   const [rlCarton, setRlCarton] = useState("no");
   const reportPreview = useReportPreview();
+  const { data: upcoming } = useUpcomingSummary();
+  const labelsProcess = useLabelsProcess();
+  const [labelFile, setLabelFile] = useState<File | null>(null);
+  const [perSheet, setPerSheet] = useState(4);
   const reportConfirm = useReportConfirm();
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
@@ -353,15 +357,84 @@ export const OnlineOrders = () => {
           )}
         </Stack>
       </Paper>
-      {oldSummary && (
+      {canWrite && (
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Label Prepare (crop + sheet)</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Flipkart/Meesho se download ki label PDF yahan upload karo. Flipkart label
+          crop hoga (invoice hatega), Meesho as-it-is rahega. Sheet par 2 ya 4 label
+          lagakar print-ready PDF download hoga. Orders Order ID se Upcoming me
+          judenge — duplicate ya settled order dobara nahi gina jayega.
+        </Typography>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: "center" }}>
+          <Button variant="outlined" component="label">
+            {labelFile ? labelFile.name : "Label PDF chuno"}
+            <input type="file" hidden accept=".pdf"
+              onChange={(e) => setLabelFile(e.target.files?.[0] || null)} />
+          </Button>
+          <TextField label="Ek sheet par" select size="small" value={perSheet}
+            onChange={(e) => setPerSheet(Number(e.target.value))} sx={{ minWidth: 150 }}>
+            <MenuItem value={4}>4 label / sheet</MenuItem>
+            <MenuItem value={2}>2 label / sheet</MenuItem>
+          </TextField>
+          <Button variant="contained" disabled={!labelFile || labelsProcess.isPending}
+            onClick={() => labelFile && labelsProcess.mutate({ file: labelFile, perSheet }, {
+              onSuccess: ({ blob, headers }) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url; a.download = "labels-prepared.pdf"; a.click();
+                URL.revokeObjectURL(url);
+                setMsg(`Labels taiyaar: ${headers["x-labels"] || "?"} label, ` +
+                  `${headers["x-added-upcoming"] || 0} naye order Upcoming me jude, ` +
+                  `${headers["x-skipped-duplicate"] || 0} duplicate skip, ` +
+                  `${headers["x-skipped-settled"] || 0} settled skip. Print PDF download ho gaya.`);
+              },
+              onError: async (e: any) => {
+                let detail = "Label PDF process nahi hui — sahi label PDF upload karo.";
+                try { detail = JSON.parse(await e.response.data.text()).detail || detail; } catch {}
+                setMsg(detail);
+              },
+            })}>
+            {labelsProcess.isPending ? "Taiyaar ho raha hai…" : "Crop karke sheet banao"}
+          </Button>
+        </Stack>
+      </Paper>
+      )}
+
+      {upcoming && (
         <Paper sx={{ p: 2 }}>
-          <Typography variant="h6" sx={{ mb: 1 }}>Upcoming (estimate, settled nahi)</Typography>
-          <Typography color="text.secondary">
-            Printed orders jinka settlement abhi nahi aaya: {oldSummary.upcoming.orders} orders ·
-            expected settlement {inr(oldSummary.upcoming.settlement)} ·
-            expected profit {inr(oldSummary.upcoming.profit)}. Ye sirf estimate hai,
-            upar wale settled profit me shamil nahi.
+          <Typography variant="h6" sx={{ mb: 1 }}>Upcoming Payments (estimate, settled nahi)</Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            Dispatch hue orders jinka settlement abhi nahi aaya: {upcoming.total.orders} orders ·
+            {upcoming.total.kg} kg maal · cost {inr(upcoming.total.cost)} ·
+            expected payment {inr(upcoming.total.expected)} ·
+            expected profit {inr(upcoming.total.profit)}. Report upload hote hi ye
+            orders Settled me chale jayenge, cancel/return wale kat jayenge.
           </Typography>
+          {upcoming.by_day.length > 0 && (
+          <TableContainer><Table size="small">
+            <TableHead><TableRow>
+              <TableCell>Dispatch date</TableCell><TableCell align="right">Orders</TableCell>
+              <TableCell align="right">Flipkart</TableCell><TableCell align="right">Meesho</TableCell>
+              <TableCell align="right">Maal (kg)</TableCell><TableCell align="right">Cost</TableCell>
+              <TableCell align="right">Expected payment</TableCell><TableCell align="right">Expected profit</TableCell>
+            </TableRow></TableHead>
+            <TableBody>
+              {upcoming.by_day.map((d) => (
+                <TableRow key={d.date}>
+                  <TableCell>{d.date}</TableCell>
+                  <TableCell align="right">{d.orders}</TableCell>
+                  <TableCell align="right">{d.flipkart}</TableCell>
+                  <TableCell align="right">{d.meesho}</TableCell>
+                  <TableCell align="right">{d.kg}</TableCell>
+                  <TableCell align="right">{inr(d.cost)}</TableCell>
+                  <TableCell align="right">{inr(d.expected)}</TableCell>
+                  <TableCell align="right">{inr(d.profit)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table></TableContainer>
+          )}
         </Paper>
       )}
     </Box>
