@@ -414,6 +414,13 @@ export const OnlineOrders = () => {
             })}>
             {labelsProcess.isPending ? "Taiyaar ho raha hai…" : "Confirm — crop karke sheet banao"}
           </Button>
+          {labelPreview && (
+            <Button variant="outlined" color="inherit"
+              onClick={() => { setLabelPreview(null); setLabelFile(null);
+                setMsg("Cancel ho gaya — kuch juda nahi, kuch download nahi hua."); }}>
+              Cancel karo
+            </Button>
+          )}
           {lastBatch && (
             <Button variant="outlined" color="error" disabled={labelsUndo.isPending}
               onClick={() => labelsUndo.mutate(lastBatch, {
