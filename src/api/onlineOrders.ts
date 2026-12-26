@@ -101,6 +101,18 @@ export type UpcomingSummary = {
 export const useUpcomingSummary = () =>
   useQuery<UpcomingSummary, Error>({ queryKey: ["upcomingSummary"],
     queryFn: async () => (await api.get("/online-orders/upcoming-summary")).data });
+export type LabelsPreview = {
+  dry_run: boolean; labels: number; would_add: number;
+  skipped_duplicate: number; skipped_settled: number; unparsed: number;
+  orders: { order_ref: string; channel: string; sku: string | null;
+            grams: number; action: string }[];
+};
+export const useLabelsPreview = () =>
+  useMutation<LabelsPreview, Error, File>({ mutationFn: async (file) => {
+    const fd = new FormData();
+    fd.append("file", file); fd.append("dry_run", "1");
+    return (await api.post("/online-orders/labels-process", fd)).data;
+  } });
 export const useLabelsProcess = () => {
   const qc = useQueryClient();
   return useMutation({
@@ -115,4 +127,11 @@ export const useLabelsProcess = () => {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["upcomingSummary"] });
       qc.invalidateQueries({ queryKey: ["onlineSummary"] }); },
   });
+};
+export const useLabelsUndo = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async (batch: string) =>
+      (await api.delete(`/online-orders/labels-batch/${batch}`)).data,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["upcomingSummary"] });
+      qc.invalidateQueries({ queryKey: ["onlineSummary"] }); } });
 };

@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
   useReportConfirm, useReportPreview, useReturnLoss, useSaveOnlineRates,
-  useSettledSummary, useUpcomingSummary, useLabelsProcess,
+  useSettledSummary, useUpcomingSummary, useLabelsProcess, useLabelsPreview, useLabelsUndo,
 } from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
@@ -56,6 +56,10 @@ export const OnlineOrders = () => {
   const reportPreview = useReportPreview();
   const { data: upcoming } = useUpcomingSummary();
   const labelsProcess = useLabelsProcess();
+  const labelsPreview = useLabelsPreview();
+  const labelsUndo = useLabelsUndo();
+  const [labelPreview, setLabelPreview] = useState<any>(null);
+  const [lastBatch, setLastBatch] = useState("");
   const [labelFile, setLabelFile] = useState<File | null>(null);
   const [perSheet, setPerSheet] = useState(4);
   const reportConfirm = useReportConfirm();
@@ -370,24 +374,37 @@ export const OnlineOrders = () => {
           <Button variant="outlined" component="label">
             {labelFile ? labelFile.name : "Label PDF chuno"}
             <input type="file" hidden accept=".pdf"
-              onChange={(e) => setLabelFile(e.target.files?.[0] || null)} />
+              onChange={(e) => { setLabelFile(e.target.files?.[0] || null);
+                setLabelPreview(null); }} />
           </Button>
           <TextField label="Ek sheet par" select size="small" value={perSheet}
             onChange={(e) => setPerSheet(Number(e.target.value))} sx={{ minWidth: 150 }}>
             <MenuItem value={4}>4 label / sheet</MenuItem>
             <MenuItem value={2}>2 label / sheet</MenuItem>
           </TextField>
-          <Button variant="contained" disabled={!labelFile || labelsProcess.isPending}
+          <Button variant="outlined" disabled={!labelFile || labelsPreview.isPending}
+            onClick={() => labelFile && labelsPreview.mutate(labelFile, {
+              onSuccess: (d) => setLabelPreview(d),
+              onError: (e: any) => setMsg(e.response?.data?.detail ||
+                "Label PDF padh nahi payi — sahi label PDF chuno."),
+            })}>
+            {labelsPreview.isPending ? "Check ho raha hai…" : "Pehle preview dekho"}
+          </Button>
+          <Button variant="contained"
+            disabled={!labelFile || !labelPreview || labelsProcess.isPending}
             onClick={() => labelFile && labelsProcess.mutate({ file: labelFile, perSheet }, {
               onSuccess: ({ blob, headers }) => {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url; a.download = "labels-prepared.pdf"; a.click();
                 URL.revokeObjectURL(url);
+                setLastBatch(headers["x-batch"] || "");
+                setLabelPreview(null);
                 setMsg(`Labels taiyaar: ${headers["x-labels"] || "?"} label, ` +
                   `${headers["x-added-upcoming"] || 0} naye order Upcoming me jude, ` +
                   `${headers["x-skipped-duplicate"] || 0} duplicate skip, ` +
-                  `${headers["x-skipped-settled"] || 0} settled skip. Print PDF download ho gaya.`);
+                  `${headers["x-skipped-settled"] || 0} settled skip. Print PDF download ho gaya. ` +
+                  `Galti ho to neeche Undo dabao.`);
               },
               onError: async (e: any) => {
                 let detail = "Label PDF process nahi hui — sahi label PDF upload karo.";
@@ -395,9 +412,38 @@ export const OnlineOrders = () => {
                 setMsg(detail);
               },
             })}>
-            {labelsProcess.isPending ? "Taiyaar ho raha hai…" : "Crop karke sheet banao"}
+            {labelsProcess.isPending ? "Taiyaar ho raha hai…" : "Confirm — crop karke sheet banao"}
           </Button>
+          {lastBatch && (
+            <Button variant="outlined" color="error" disabled={labelsUndo.isPending}
+              onClick={() => labelsUndo.mutate(lastBatch, {
+                onSuccess: (d: any) => { setLastBatch("");
+                  setMsg(`Undo ho gaya — is upload ke ${d.removed} order Upcoming se hat gaye.`); },
+              })}>
+              Is upload ko Undo karo
+            </Button>
+          )}
         </Stack>
+        {labelPreview && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Preview: {labelPreview.labels} label mile — {labelPreview.would_add} naye
+            order Upcoming me judenge, {labelPreview.skipped_duplicate} duplicate skip,
+            {labelPreview.skipped_settled} settled skip
+            {labelPreview.unparsed ? `, ${labelPreview.unparsed} page padh nahi paye` : ""}.
+            Abhi kuch juda nahi hai. Sahi lage to Confirm dabao.
+            {labelPreview.orders?.length > 0 && (
+              <Box sx={{ mt: 1 }}>
+                {labelPreview.orders.map((o: any) => (
+                  <Typography key={o.order_ref} variant="body2">
+                    {o.channel} · {o.order_ref} · {o.sku || "?"} · {o.grams}g · {
+                      o.action === "add" ? "judega" :
+                      o.action === "settled-skip" ? "settled hai, skip" : "duplicate, skip"}
+                  </Typography>
+                ))}
+              </Box>
+            )}
+          </Alert>
+        )}
       </Paper>
       )}
 
