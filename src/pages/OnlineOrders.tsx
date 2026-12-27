@@ -559,13 +559,29 @@ export const OnlineOrders = () => {
 
       {upcoming && (
         <Paper sx={{ p: 2 }}>
-          <Typography variant="h6" sx={{ mb: 1 }}>Upcoming Payments (estimate, settled nahi)</Typography>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Dispatch hue orders jinka settlement abhi nahi aaya: {upcoming.total.orders} orders ·
-            {upcoming.total.kg} kg maal · cost {inr(upcoming.total.cost)} ·
-            expected payment {inr(upcoming.total.expected)} ·
-            expected profit {inr(upcoming.total.profit)}. Report upload hote hi ye
-            orders Settled me chale jayenge, cancel/return wale kat jayenge.
+          <Typography variant="h6" sx={{ mb: 1 }}>Upcoming Payments</Typography>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mb: 1 }}>
+            {[
+              ["Orders", `${upcoming.total.orders}`],
+              ["Maal", `${upcoming.total.kg} kg`],
+              ["Cost", inr(upcoming.total.cost)],
+              ["Expected payment", inr(upcoming.total.expected)],
+              ["Expected profit", inr(upcoming.total.profit)],
+            ].map(([label, value]) => (
+              <Box key={label} sx={{ border: "1px solid", borderColor: "divider",
+                borderRadius: 2, px: 1.5, py: 0.75, minWidth: 96 }}>
+                <Typography variant="caption" color="text.secondary">{label}</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                  {value}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Ye sirf expected hai, settled nahi — cancel/return ho sakta hai.
+            Estimated settlement par average 5% offer pehle se kata hai
+            (HNHS250 ₹199, DSTHS250 ₹205, HNHS350 ₹264, 2×250 ₹371, 2×350 ₹460).
+            Report upload hote hi pakka hisaab Settled me chala jayega.
           </Typography>
           {upcoming.by_day.length > 0 && (
           <TableContainer><Table size="small">
