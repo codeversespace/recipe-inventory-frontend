@@ -116,24 +116,28 @@ export const OnlineOrders = () => {
         ))}
       </Stack>
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-          <Stack direction="row" spacing={1}>
+        <Stack spacing={1.5}>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
             {PRESETS.map((p) => (
               <Chip key={p.label} label={p.label} clickable
                 color={from === p.from && to === p.to ? "primary" : "default"}
                 onClick={() => { setFrom(p.from); setTo(p.to); }} />
             ))}
           </Stack>
-          <TextField label="From" type="date" size="small" value={from}
-            onChange={(e) => setFrom(e.target.value)} />
-          <TextField label="To" type="date" size="small" value={to}
-            onChange={(e) => setTo(e.target.value)} />
-          <TextField label="Channel" select size="small" value={channel}
-            onChange={(e) => setChannel(e.target.value)} sx={{ minWidth: 170 }}>
-            <MenuItem value="all">All (Flipkart + Meesho)</MenuItem>
-            <MenuItem value="flipkart">Flipkart</MenuItem>
-            <MenuItem value="meesho">Meesho</MenuItem>
-          </TextField>
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.2fr", gap: 1 }}>
+            <TextField label="From" type="date" size="small" value={from}
+              InputLabelProps={{ shrink: true }}
+              onChange={(e) => setFrom(e.target.value)} />
+            <TextField label="To" type="date" size="small" value={to}
+              InputLabelProps={{ shrink: true }}
+              onChange={(e) => setTo(e.target.value)} />
+            <TextField label="Channel" select size="small" value={channel}
+              onChange={(e) => setChannel(e.target.value)}>
+              <MenuItem value="all">All channels</MenuItem>
+              <MenuItem value="flipkart">Flipkart</MenuItem>
+              <MenuItem value="meesho">Meesho</MenuItem>
+            </TextField>
+          </Box>
         </Stack>
       </Paper>
       {isLoading && <Box sx={{ display: "grid", placeItems: "center", minHeight: 200 }}><CircularProgress /></Box>}
@@ -410,47 +414,49 @@ export const OnlineOrders = () => {
           product missing, half or damaged, or packaging not reusable.
           Only the extra loss is deducted from profit, so nothing is double-counted.
         </Typography>
-        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, mb: 2 }}>
           {RL_PRESETS.map((pr) => (
             <Chip key={pr.key} label={pr.label} clickable
+              sx={{ width: "100%", justifyContent: "flex-start", height: "auto",
+                py: 0.75, "& .MuiChip-label": { whiteSpace: "normal" } }}
               color={rlPreset === pr.key ? "primary" : "default"}
               onClick={() => { setRlPreset(pr.key); setRlProduct(pr.product); setRlBox(pr.box); setRlCarton(pr.carton); }} />
           ))}
-        </Stack>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
+        </Box>
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5, mb: 2 }}>
           <TextField label="Date" type="date" size="small" value={rlDate}
             onChange={(e) => setRlDate(e.target.value)} />
           <TextField label="Channel" select size="small" value={rlChannel}
-            onChange={(e) => setRlChannel(e.target.value)} sx={{ minWidth: 140 }}>
+            onChange={(e) => setRlChannel(e.target.value)}>
             <MenuItem value="flipkart">Flipkart</MenuItem>
             <MenuItem value="meesho">Meesho</MenuItem>
           </TextField>
           <TextField label="Variant" select size="small" value={rlVariant}
-            onChange={(e) => setRlVariant(Number(e.target.value))} sx={{ minWidth: 120 }}>
+            onChange={(e) => setRlVariant(Number(e.target.value))}>
             {[250, 350, 500, 700].map((v) => (
               <MenuItem key={v} value={v}>{VARIANT_LABEL[String(v)]}</MenuItem>
             ))}
           </TextField>
           <TextField label="Number of orders" size="small" type="number" value={rlQty}
-            onChange={(e) => setRlQty(e.target.value)} sx={{ minWidth: 110 }} />
+            onChange={(e) => setRlQty(e.target.value)} />
           <TextField label="Product" select size="small" value={rlProduct}
-            onChange={(e) => { setRlProduct(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 170 }}>
+            onChange={(e) => { setRlProduct(e.target.value); setRlPreset("custom"); }}>
             <MenuItem value="full">Received in full</MenuItem>
             <MenuItem value="half">Half received</MenuItem>
             <MenuItem value="missing">Missing / damaged</MenuItem>
           </TextField>
           <TextField label="Box reuse" select size="small" value={rlBox}
-            onChange={(e) => { setRlBox(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 120 }}>
+            onChange={(e) => { setRlBox(e.target.value); setRlPreset("custom"); }}>
             <MenuItem value="yes">Yes</MenuItem>
             <MenuItem value="no">No</MenuItem>
           </TextField>
           <TextField label="Carton reuse" select size="small" value={rlCarton}
-            onChange={(e) => { setRlCarton(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 140 }}>
+            onChange={(e) => { setRlCarton(e.target.value); setRlPreset("custom"); }}>
             <MenuItem value="yes">Yes</MenuItem>
             <MenuItem value="partial">70% (default)</MenuItem>
             <MenuItem value="no">No</MenuItem>
           </TextField>
-        </Stack>
+        </Box>
         <Alert severity="info" sx={{ mb: 2 }}>
           Loss per order: <b>₹{rlLossPerOrder.toLocaleString("en-IN")}</b> ·
           ₹{rlDefault} is already deducted, so the extra amount deducted from profit is:
