@@ -71,10 +71,14 @@ export const OnlineOrders = () => {
   const [preview, setPreview] = useState<any>(null);
   const [costKg, setCostKg] = useState("");
   const [packing, setPacking] = useState<Record<string, string>>({});
+  const [skuSettle, setSkuSettle] = useState<Record<string, string>>({});
+  const [offerPct, setOfferPct] = useState("0");
   useEffect(() => {
     if (rates) {
       setCostKg(String(rates.product_cost_per_kg));
       setPacking(Object.fromEntries(Object.entries(rates.packing).map(([k, v]) => [k, String(v)])));
+      setSkuSettle(Object.fromEntries(Object.entries(rates.sku_settlements || {}).map(([k, v]) => [k, String(v)])));
+      setOfferPct(String(rates.offer_deduct_pct ?? 0));
     }
   }, [rates]);
   const rlDefault = rates?.return_packing_loss ?? 6.4;
@@ -445,6 +449,20 @@ export const OnlineOrders = () => {
           Rate badalne par sirf aage ke settlements par naya rate lagega. Purana profit
           database me stored hai, rate change se purani values nahi badlengi.
         </Typography>
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+          SKU-wise settlement amount (Upcoming estimate ke liye)
+        </Typography>
+        <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", gap: 2, mb: 2 }}>
+          {["HNHS250", "DSTHS250", "HNHS350", "HNHS250_2", "HNHS350_2"].map((sku) => (
+            <TextField key={sku} label={`${sku} settlement ₹`} size="small" type="number"
+              value={skuSettle[sku] || ""} disabled={!canWrite} sx={{ width: 170 }}
+              onChange={(e) => setSkuSettle({ ...skuSettle, [sku]: e.target.value })} />
+          ))}
+          <TextField label="Average offer deduct %" size="small" type="number"
+            value={offerPct} disabled={!canWrite} sx={{ width: 190 }}
+            helperText="Default 0% — settlement jaisa hai waisa"
+            onChange={(e) => setOfferPct(e.target.value)} />
+        </Stack>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <TextField label="Product cost ₹/kg" size="small" type="number" value={costKg}
             onChange={(e) => setCostKg(e.target.value)} disabled={!canWrite} />
@@ -458,6 +476,8 @@ export const OnlineOrders = () => {
               onClick={() => saveRates.mutate({
                 product_cost_per_kg: Number(costKg) || 0,
                 packing: Object.fromEntries(Object.entries(packing).map(([k, v]) => [k, Number(v) || 0])),
+                sku_settlements: Object.fromEntries(Object.entries(skuSettle).map(([k, v]) => [k, Number(v) || 0])),
+                offer_deduct_pct: Number(offerPct) || 0,
               }, { onSuccess: () => setMsg("Rates save ho gaye. Aage ke settlements par naya rate lagega.") })}>
               Rates save karo
             </Button>
@@ -579,8 +599,8 @@ export const OnlineOrders = () => {
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Ye sirf expected hai, settled nahi — cancel/return ho sakta hai.
-            Estimated settlement par average 5% offer pehle se kata hai
-            (HNHS250 ₹199, DSTHS250 ₹205, HNHS350 ₹264, 2×250 ₹371, 2×350 ₹460).
+            Estimated settlement SKU-wise rate se aata hai, jo neeche Rates
+            section me set hota hai. Offer deduct default 0% hai.
             Report upload hote hi pakka hisaab Settled me chala jayega.
           </Typography>
           {upcoming.by_day.length > 0 && (

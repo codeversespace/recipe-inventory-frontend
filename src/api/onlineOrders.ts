@@ -40,7 +40,7 @@ export type SettledSummary = { from: string; to: string; channel: string; totals
   by_channel: Record<string, SettledBucket>;
   by_month: ({ month: string } & SettledBucket)[];
   by_variant: Record<string, SettledBucket>; entries: number };
-export type OnlineRates = { product_cost_per_kg: number; packing: Record<string, number>; return_packing_loss?: number };
+export type OnlineRates = { product_cost_per_kg: number; packing: Record<string, number>; return_packing_loss?: number; sku_settlements?: Record<string, number>; offer_deduct_pct?: number };
 export const useSettledSummary = (from: string, to: string, channel: string) =>
   useQuery<SettledSummary, Error>({ queryKey: ["settledSummary", from, to, channel],
     queryFn: async () => (await api.get("/online-orders/settled-summary",
