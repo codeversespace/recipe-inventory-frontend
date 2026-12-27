@@ -66,6 +66,7 @@ export const OnlineOrders = () => {
   const { data: reportHistory } = useReportHistory();
   const [selReport, setSelReport] = useState<any>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [openSection, setOpenSection] = useState<string>("");
   const { data: reportRecords } = useReportRecords(selReport);
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
@@ -98,6 +99,22 @@ export const OnlineOrders = () => {
       {g && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Goal ₹1,00,000 · Cycle {g.start} to {g.end} · {g.days_elapsed} days elapsed, {g.days_remaining} days remaining
       </Typography>}
+      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mb: 2 }}>
+        {[
+          ["Settled profit (selected period)", t ? inr(t.profit) : "—"],
+          ["Upcoming expected profit", upcoming ? inr(upcoming.total.profit) : "—"],
+          ["Upcoming expected payment", upcoming ? inr(upcoming.total.expected) : "—"],
+          ["Goal", "₹1,00,000 / month"],
+        ].map(([label, value]) => (
+          <Box key={label} sx={{ border: "1px solid", borderColor: "divider",
+            borderRadius: 2, px: 1.5, py: 0.75, minWidth: 150, flex: 1 }}>
+            <Typography variant="caption" color="text.secondary">{label}</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+              {value}
+            </Typography>
+          </Box>
+        ))}
+      </Stack>
       <Paper sx={{ p: 2, mb: 2 }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <Stack direction="row" spacing={1}>
@@ -148,7 +165,9 @@ export const OnlineOrders = () => {
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
             {(Object.entries(data.by_channel) as [string, any][]).map(([c, b]) => (
               <Card key={c} sx={{ flex: 1 }}><CardContent>
-                <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1 }} />
+                <Chip label={c.toUpperCase()} size="small" sx={{ mb: 1,
+                  bgcolor: c === "flipkart" ? "#2874F0" : "#F43397",
+                  color: "#fff", fontWeight: 700 }} />
                 <Typography variant="h6">{inr(b.settlement)} settlement · profit {inr(b.profit)}</Typography>
                 <Typography color="text.secondary">{b.delivered} delivered · {b.kg} kg · {b.returns} returns</Typography>
               </CardContent></Card>
@@ -156,7 +175,27 @@ export const OnlineOrders = () => {
           </Stack>
         )}
         <Paper sx={{ p: 2, mb: 2 }}>
-          <Typography variant="h6" sx={{ mb: 1 }}>Month-wise</Typography>
+          <Typography variant="h6" sx={{ mb: 1 }}>Month-wise profit</Typography>
+          {data && data.by_month.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              {data.by_month.map((m) => {
+                const max = Math.max(...data.by_month.map((x) => Math.abs(x.profit)), 1);
+                const pct = Math.round(Math.abs(m.profit) / max * 100);
+                return (
+                  <Stack key={m.month} direction="row" spacing={1}
+                    sx={{ alignItems: "center", mb: 0.5 }}>
+                    <Typography variant="body2" sx={{ width: 76 }}>{m.month}</Typography>
+                    <Box sx={{ flex: 1, bgcolor: "action.hover", borderRadius: 1, height: 16 }}>
+                      <Box sx={{ width: `${pct}%`, height: 16, borderRadius: 1,
+                        bgcolor: m.profit >= 0 ? "success.main" : "error.main" }} />
+                    </Box>
+                    <Typography variant="body2" sx={{ width: 96, textAlign: "right",
+                      fontWeight: 600 }}>{inr(m.profit)}</Typography>
+                  </Stack>
+                );
+              })}
+            </Box>
+          )}
           <TableContainer><Table size="small">
             <TableHead><TableRow>
               <TableCell>Month</TableCell><TableCell align="right">Settlement</TableCell>
@@ -195,7 +234,14 @@ export const OnlineOrders = () => {
                   <TableCell align="right">{inr(b.settlement)}</TableCell>
                   <TableCell align="right">{inr(b.profit)}</TableCell>
                   <TableCell align="right">{b.delivered}</TableCell>
-                  <TableCell align="right">{b.returns}</TableCell>
+                  <TableCell align="right">
+                    {b.returns}
+                    {b.delivered + b.returns > 0 &&
+                      b.returns / (b.delivered + b.returns) * 100 > 15 && (
+                      <Chip label={`${Math.round(b.returns / (b.delivered + b.returns) * 100)}% returns`}
+                        size="small" color="error" sx={{ ml: 1 }} />
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -351,7 +397,13 @@ export const OnlineOrders = () => {
       </Paper>
 
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Return Loss Entry</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography variant="h6">Return Loss Entry</Typography>
+          <Button size="small" onClick={() => setOpenSection(openSection === "returnloss" ? "" : "returnloss")}>
+            {openSection === "returnloss" ? "Collapse ▲" : "Open ▼"}
+          </Button>
+        </Stack>
+        {openSection === "returnloss" && (<>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           The default calculation already deducts ₹{rlDefault} per return
           (box reused, carton 70% reused). Enter only returns with a higher loss —
@@ -441,9 +493,16 @@ export const OnlineOrders = () => {
             </TableBody>
           </Table></TableContainer>
         )}
+        </>)}
       </Paper>
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Rates (cost settings)</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography variant="h6">Rates (cost settings)</Typography>
+          <Button size="small" onClick={() => setOpenSection(openSection === "rates" ? "" : "rates")}>
+            {openSection === "rates" ? "Collapse ▲" : "Open ▼"}
+          </Button>
+        </Stack>
+        {openSection === "rates" && (<>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Rate changes apply only to future settlements. Past profit is stored in the
           database and does not change when rates are updated.
@@ -482,10 +541,17 @@ export const OnlineOrders = () => {
             </Button>
           )}
         </Stack>
+        </>)}
       </Paper>
       {canWrite && (
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Label Prepare (crop + sheet)</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography variant="h6">Label Prepare (crop + sheet)</Typography>
+          <Button size="small" onClick={() => setOpenSection(openSection === "labels" ? "" : "labels")}>
+            {openSection === "labels" ? "Collapse ▲" : "Open ▼"}
+          </Button>
+        </Stack>
+        {openSection === "labels" && (<>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Upload the label PDF downloaded from Flipkart or Meesho. Flipkart labels
           are cropped (invoice removed); Meesho labels stay as they are. A print-ready
@@ -573,6 +639,7 @@ export const OnlineOrders = () => {
             )}
           </Alert>
         )}
+        </>)}
       </Paper>
       )}
 
