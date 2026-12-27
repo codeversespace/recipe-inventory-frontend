@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
   useReportConfirm, useReportPreview, useReturnLoss, useSaveOnlineRates,
-  useSettledSummary, useUpcomingSummary, useLabelsProcess, useLabelsPreview, useLabelsUndo,
+  useSettledSummary, useUpcomingSummary, useLabelsProcess, useLabelsPreview, useLabelsUndo, useReportHistory, useReportRecords,
 } from "../api/onlineOrders";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
@@ -63,6 +63,9 @@ export const OnlineOrders = () => {
   const [labelFile, setLabelFile] = useState<File | null>(null);
   const [perSheet, setPerSheet] = useState(4);
   const reportConfirm = useReportConfirm();
+  const { data: reportHistory } = useReportHistory();
+  const [selReport, setSelReport] = useState<any>(null);
+  const { data: reportRecords } = useReportRecords(selReport);
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [costKg, setCostKg] = useState("");
@@ -243,6 +246,82 @@ export const OnlineOrders = () => {
         )}
       </Paper>
       )}
+
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Report History — kaun si report uploaded hai</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Har uploaded report yahan dikhti hai: channel, kis period ki hai, kab
+          upload hui, kitne records aaye. Kisi report par click karo to uske
+          zaroori records khul jayenge.
+        </Typography>
+        {!reportHistory?.reports?.length && (
+          <Typography color="text.secondary">Abhi koi report uploaded nahi dikh rahi.</Typography>
+        )}
+        {reportHistory?.reports?.map((r: any) => (
+          <Box key={r.key} sx={{ mb: 1 }}>
+            <Button variant={selReport?.key === r.key ? "contained" : "outlined"}
+              fullWidth sx={{ justifyContent: "flex-start", textTransform: "none" }}
+              onClick={() => setSelReport(selReport?.key === r.key ? null : r)}>
+              {r.channel === "flipkart" ? "Flipkart" : "Meesho"} · {r.period_start} se {r.period_end}
+              {r.filename ? ` · ${r.filename}` : ""} · {r.rows} records ·
+              Delivered {r.delivered} · Returns {r.returns} ·
+              Settlement {inr(r.settlement)} ·
+              Upload: {(r.uploaded_at || "").slice(0, 10)}
+            </Button>
+            {selReport?.key === r.key && reportRecords && (
+              <Box sx={{ mt: 1, mb: 2 }}>
+                <TableContainer><Table size="small">
+                  <TableHead><TableRow>
+                    <TableCell>Date</TableCell><TableCell>Variant</TableCell>
+                    <TableCell align="right">Delivered</TableCell>
+                    <TableCell align="right">Returns</TableCell>
+                    <TableCell align="right">Settlement</TableCell>
+                    <TableCell align="right">Product cost</TableCell>
+                    <TableCell align="right">Packing</TableCell>
+                    <TableCell align="right">Profit</TableCell>
+                  </TableRow></TableHead>
+                  <TableBody>
+                    {reportRecords.rows.map((x: any, i: number) => (
+                      <TableRow key={i}>
+                        <TableCell>{x.date}</TableCell>
+                        <TableCell>{x.variant_grams === 0 ? "Ads/service" : `${x.variant_grams}g`}</TableCell>
+                        <TableCell align="right">{x.delivered}</TableCell>
+                        <TableCell align="right">{x.returns}</TableCell>
+                        <TableCell align="right">{inr(x.settlement)}</TableCell>
+                        <TableCell align="right">{inr(x.product_cost)}</TableCell>
+                        <TableCell align="right">{inr(x.packing_cost)}</TableCell>
+                        <TableCell align="right">{inr(x.profit)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table></TableContainer>
+                {reportRecords.orders?.length > 0 && (
+                  <>
+                    <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+                      Order IDs is report me ({reportRecords.orders.length})
+                    </Typography>
+                    <TableContainer sx={{ maxHeight: 320 }}><Table size="small" stickyHeader>
+                      <TableHead><TableRow>
+                        <TableCell>Payment date</TableCell><TableCell>Order ID</TableCell>
+                        <TableCell>Status</TableCell>
+                      </TableRow></TableHead>
+                      <TableBody>
+                        {reportRecords.orders.map((o: any) => (
+                          <TableRow key={o.order_ref}>
+                            <TableCell>{o.payment_date}</TableCell>
+                            <TableCell>{o.order_ref}</TableCell>
+                            <TableCell>{o.status === "return" ? "Return" : "Delivered"}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table></TableContainer>
+                  </>
+                )}
+              </Box>
+            )}
+          </Box>
+        ))}
+      </Paper>
 
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Return Loss Entry</Typography>

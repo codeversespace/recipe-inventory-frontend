@@ -90,7 +90,7 @@ export const useReportConfirm = () => {
   return useMutation<ReportPreview, Error, File>({ mutationFn: async (file) =>
       (await api.post("/online-orders/report-confirm", reportForm(file),
         { headers: { "Content-Type": "multipart/form-data" } })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["settledSummary"] }) });
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["settledSummary"] }); qc.invalidateQueries({ queryKey: ["reportHistory"] }); qc.invalidateQueries({ queryKey: ["upcomingSummary"] }); } });
 };
 
 export type UpcomingSummary = {
@@ -135,3 +135,19 @@ export const useLabelsUndo = () => {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["upcomingSummary"] });
       qc.invalidateQueries({ queryKey: ["onlineSummary"] }); } });
 };
+
+export type ReportHistoryItem = { key: string; channel: string;
+  filename?: string | null; period_start: string; period_end: string;
+  rows: number; delivered: number; returns: number; settlement: number;
+  uploaded_at?: string | null };
+export const useReportHistory = () =>
+  useQuery<{ reports: ReportHistoryItem[] }, Error>({
+    queryKey: ["reportHistory"],
+    queryFn: async () => (await api.get("/online-orders/report-history")).data });
+export const useReportRecords = (sel: ReportHistoryItem | null) =>
+  useQuery<any, Error>({
+    queryKey: ["reportRecords", sel?.key],
+    enabled: !!sel,
+    queryFn: async () => (await api.get("/online-orders/report-records", {
+      params: { channel: sel!.channel, period_start: sel!.period_start,
+                period_end: sel!.period_end } })).data });
