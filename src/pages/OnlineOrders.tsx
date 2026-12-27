@@ -65,6 +65,7 @@ export const OnlineOrders = () => {
   const reportConfirm = useReportConfirm();
   const { data: reportHistory } = useReportHistory();
   const [selReport, setSelReport] = useState<any>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const { data: reportRecords } = useReportRecords(selReport);
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
@@ -248,29 +249,52 @@ export const OnlineOrders = () => {
       )}
 
       <Paper sx={{ p: 2, mb: 2 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>Report History — kaun si report uploaded hai</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Har uploaded report yahan dikhti hai: channel, kis period ki hai, kab
-          upload hui, kitne records aaye. Kisi report par click karo to uske
-          zaroori records khul jayenge.
-        </Typography>
-        {!reportHistory?.reports?.length && (
-          <Typography color="text.secondary">Abhi koi report uploaded nahi dikh rahi.</Typography>
-        )}
-        {reportHistory?.reports?.map((r: any) => (
-          <Box key={r.key} sx={{ mb: 1 }}>
-            <Button variant={selReport?.key === r.key ? "contained" : "outlined"}
-              fullWidth sx={{ justifyContent: "flex-start", textTransform: "none" }}
-              onClick={() => setSelReport(selReport?.key === r.key ? null : r)}>
-              {r.channel === "flipkart" ? "Flipkart" : "Meesho"} · {r.period_start} se {r.period_end}
-              {r.filename ? ` · ${r.filename}` : ""} · {r.rows} records ·
-              Delivered {r.delivered} · Returns {r.returns} ·
-              Settlement {inr(r.settlement)} ·
-              Upload: {(r.uploaded_at || "").slice(0, 10)}
-            </Button>
-            {selReport?.key === r.key && reportRecords && (
-              <Box sx={{ mt: 1, mb: 2 }}>
-                <TableContainer><Table size="small">
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography variant="h6">Report History</Typography>
+          <Button size="small" onClick={() => setHistoryOpen(!historyOpen)}>
+            {historyOpen ? "Band karo ▲" : `Dekho (${reportHistory?.reports?.length || 0} report) ▼`}
+          </Button>
+        </Stack>
+        {historyOpen && (
+          <Box sx={{ mt: 1 }}>
+            {!reportHistory?.reports?.length && (
+              <Typography color="text.secondary" variant="body2">
+                Abhi koi report uploaded nahi dikh rahi.
+              </Typography>
+            )}
+            {Object.entries(
+              (reportHistory?.reports || []).reduce((acc: any, r: any) => {
+                const m = (r.period_start || "").slice(0, 7);
+                (acc[m] = acc[m] || []).push(r);
+                return acc;
+              }, {})
+            ).sort((a, b) => b[0].localeCompare(a[0])).map(([month, reports]: any) => (
+              <Box key={month} sx={{ mb: 1 }}>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>
+                  {new Date(month + "-02").toLocaleDateString("en-IN",
+                    { month: "long", year: "numeric" })}
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+                  {reports.map((r: any) => (
+                    <Chip key={r.key} clickable
+                      color={selReport?.key === r.key ? "primary" : "default"}
+                      label={`${r.channel === "flipkart" ? "Flipkart" : "Meesho"} · ${r.period_start.slice(8)}–${r.period_end.slice(8)} · ${inr(r.settlement)}`}
+                      onClick={() => setSelReport(selReport?.key === r.key ? null : r)} />
+                  ))}
+                </Stack>
+              </Box>
+            ))}
+            {selReport && reportRecords && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  {selReport.channel === "flipkart" ? "Flipkart" : "Meesho"} ·{" "}
+                  {selReport.period_start} se {selReport.period_end}
+                  {selReport.filename ? ` · ${selReport.filename}` : ""} ·{" "}
+                  {selReport.rows} records · Delivered {selReport.delivered} ·
+                  Returns {selReport.returns} · Settlement {inr(selReport.settlement)} ·
+                  Upload {(selReport.uploaded_at || "").slice(0, 10)}
+                </Typography>
+                <TableContainer sx={{ maxHeight: 360 }}><Table size="small" stickyHeader>
                   <TableHead><TableRow>
                     <TableCell>Date</TableCell><TableCell>Variant</TableCell>
                     <TableCell align="right">Delivered</TableCell>
@@ -300,7 +324,7 @@ export const OnlineOrders = () => {
                     <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
                       Order IDs is report me ({reportRecords.orders.length})
                     </Typography>
-                    <TableContainer sx={{ maxHeight: 320 }}><Table size="small" stickyHeader>
+                    <TableContainer sx={{ maxHeight: 280 }}><Table size="small" stickyHeader>
                       <TableHead><TableRow>
                         <TableCell>Payment date</TableCell><TableCell>Order ID</TableCell>
                         <TableCell>Status</TableCell>
@@ -320,7 +344,7 @@ export const OnlineOrders = () => {
               </Box>
             )}
           </Box>
-        ))}
+        )}
       </Paper>
 
       <Paper sx={{ p: 2, mb: 2 }}>
