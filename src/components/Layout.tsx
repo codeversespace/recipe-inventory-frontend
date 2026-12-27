@@ -80,6 +80,7 @@ const navItems: NavItem[] = [
   { text: "Payments", icon: <PaymentsIcon />, to: "/payments", roles: ["super_admin", "admin", "manager", "sales"], section: "Sales" },
   { text: "Website Orders", icon: <WebsiteIcon />, to: "/website-orders", roles: ["super_admin", "admin", "manager", "sales"], section: "Website" },
   { text: "Online Orders", icon: <WebsiteIcon />, to: "/online-orders", roles: ["super_admin", "admin", "manager", "sales"], section: "Online" },
+  { text: "Visitors", icon: <PeopleIcon />, to: "/visitors", roles: ["super_admin", "admin", "manager", "sales"], section: "Website" },
   { text: "Website Admin", icon: <StorefrontIcon />, to: "/website-admin", roles: ["super_admin", "admin", "manager", "sales"], section: "Website" },
   { text: "Recipes", icon: <RecipesIcon />, to: "/recipes", roles: ["super_admin", "admin", "manager"], section: "Production" },
   { text: "Production", icon: <ProductionIcon />, to: "/production", roles: ["super_admin", "admin", "manager", "production"], section: "Production" },
