@@ -126,10 +126,8 @@ export const OnlineOrders = () => {
           </Stack>
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.2fr", gap: 1 }}>
             <TextField label="From" type="date" size="small" value={from}
-              InputLabelProps={{ shrink: true }}
               onChange={(e) => setFrom(e.target.value)} />
             <TextField label="To" type="date" size="small" value={to}
-              InputLabelProps={{ shrink: true }}
               onChange={(e) => setTo(e.target.value)} />
             <TextField label="Channel" select size="small" value={channel}
               onChange={(e) => setChannel(e.target.value)}>
