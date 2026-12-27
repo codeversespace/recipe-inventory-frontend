@@ -15,18 +15,18 @@ import {
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
 const VARIANT_LABEL: Record<string, string> = {
   "250": "250g", "350": "350g", "500": "2×250g", "700": "2×350g",
-  "0": "Ads / service fees (settlement se kata)",
+  "0": "Ads / service fees (deducted from settlement)",
 };
 const RL_PRESETS = [
-  { key: "default", label: "Sab theek (default)", product: "full", box: "yes", carton: "partial" },
-  { key: "poora_kharab", label: "Poora package kharab, kuch reuse nahi", product: "missing", box: "no", carton: "no" },
-  { key: "product_missing", label: "Product missing, box/carton hai", product: "missing", box: "yes", carton: "yes" },
-  { key: "aadha", label: "Product aadha hai, box/carton hai", product: "half", box: "yes", carton: "partial" },
-  { key: "carton_nahi", label: "Carton nahi hai", product: "full", box: "yes", carton: "no" },
+  { key: "default", label: "All good (default)", product: "full", box: "yes", carton: "partial" },
+  { key: "poora_kharab", label: "Full package damaged, nothing reusable", product: "missing", box: "no", carton: "no" },
+  { key: "product_missing", label: "Product missing, box/carton received", product: "missing", box: "yes", carton: "yes" },
+  { key: "aadha", label: "Product half received, box/carton received", product: "half", box: "yes", carton: "partial" },
+  { key: "carton_nahi", label: "Carton missing", product: "full", box: "yes", carton: "no" },
 ];
 const PRESETS = [
   { label: "Aug–Dec 2026", from: "2026-08-01", to: "2026-12-31" },
-  { label: "2026 poora saal", from: "2026-01-01", to: "2026-12-31" },
+  { label: "Full year 2026", from: "2026-01-01", to: "2026-12-31" },
   { label: "December 2026", from: "2026-12-01", to: "2026-12-31" },
   { label: "November 2026", from: "2026-11-01", to: "2026-11-30" },
 ];
@@ -93,10 +93,10 @@ export const OnlineOrders = () => {
   return (
     <Box>
       <PageHeader title="Online Orders — Settled Profit"
-        subtitle="Sirf settled amount par hisaab: Flipkart + Meesho ek jagah. Period chuno, profit / product / return dekho." />
+        subtitle="Settled accounts only: Flipkart and Meesho in one place. Select a period to view profit, product sold and returns." />
       {msg && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMsg("")}>{msg}</Alert>}
       {g && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Goal ₹1,00,000 · cycle {g.start} se {g.end} · {g.days_elapsed} din hue, {g.days_remaining} din baaki
+        Goal ₹1,00,000 · Cycle {g.start} to {g.end} · {g.days_elapsed} days elapsed, {g.days_remaining} days remaining
       </Typography>}
       <Paper sx={{ p: 2, mb: 2 }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
@@ -120,11 +120,11 @@ export const OnlineOrders = () => {
         </Stack>
       </Paper>
       {isLoading && <Box sx={{ display: "grid", placeItems: "center", minHeight: 200 }}><CircularProgress /></Box>}
-      {error && <Alert severity="error">Settled data load nahi hua. Dobara try karein.</Alert>}
+      {error && <Alert severity="error">Could not load settled data. Please try again.</Alert>}
       {t && (<>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2 }}>
           <Card sx={{ flex: 1 }}><CardContent>
-            <Typography variant="overline">Settlement (bank me aaya)</Typography>
+            <Typography variant="overline">Settlement (received in bank)</Typography>
             <Typography variant="h4">{inr(t.settlement)}</Typography>
             <Typography color="text.secondary">Product cost {inr(t.product_cost)} · Packing {inr(t.packing_cost)}</Typography>
           </CardContent></Card>
@@ -134,7 +134,7 @@ export const OnlineOrders = () => {
             <Typography color="text.secondary">Settlement − product − packing{(t.return_loss_extra || 0) > 0 ? ` − return extra loss ${inr(t.return_loss_extra)}` : ""}</Typography>
           </CardContent></Card>
           <Card sx={{ flex: 1 }}><CardContent>
-            <Typography variant="overline">Product bika</Typography>
+            <Typography variant="overline">Product sold</Typography>
             <Typography variant="h4">{t.delivered.toLocaleString("en-IN")} orders</Typography>
             <Typography color="text.secondary">{t.kg} kg delivered</Typography>
           </CardContent></Card>
@@ -175,7 +175,7 @@ export const OnlineOrders = () => {
                 </TableRow>
               ))}
               {data?.by_month.length === 0 && (
-                <TableRow><TableCell colSpan={6}>Is period me koi settled entry nahi hai.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6}>No settled entries in this period.</TableCell></TableRow>
               )}
             </TableBody>
           </Table></TableContainer>
@@ -207,43 +207,42 @@ export const OnlineOrders = () => {
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Report Upload (Flipkart / Meesho)</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Flipkart Settled Transactions (XLSX) ya Meesho Previous Payment (ZIP/XLSX)
-          upload karo. Data payment-date wise save hoga, isliye koi bhi date range
-          exact chalega — month-wise, date-wise sab. Pehle preview dikhega; Confirm
-          karne par usi channel ki overlapping purani entries replace ho jayengi,
-          double-count nahi hoga.
+          Upload the Flipkart Settled Transactions report (XLSX) or the Meesho
+          Previous Payment report (ZIP/XLSX). Data is saved by payment date, so any
+          date range works exactly. You will see a preview first; on confirm, older
+          overlapping entries for that channel are replaced, so nothing is double-counted.
         </Typography>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2, alignItems: "center" }}>
           <Button variant="outlined" component="label">
-            {reportFile ? reportFile.name : "Report file chuno"}
+            {reportFile ? reportFile.name : "Choose report file"}
             <input type="file" hidden accept=".xlsx,.xlsm,.zip"
               onChange={(e) => { setReportFile(e.target.files?.[0] || null); setPreview(null); }} />
           </Button>
           <Button variant="contained" disabled={!reportFile || reportPreview.isPending}
             onClick={() => reportFile && reportPreview.mutate(reportFile, {
               onSuccess: (d) => setPreview(d),
-              onError: (e: any) => setMsg(e?.response?.data?.detail || "Report parse nahi hui — sahi report upload karo."),
+              onError: (e: any) => setMsg(e?.response?.data?.detail || "Could not read this report — please upload the correct report file."),
             })}>
-            {reportPreview.isPending ? "Padh raha hai…" : "Preview dekho"}
+            {reportPreview.isPending ? "Reading…" : "Preview"}
           </Button>
         </Stack>
         {preview && (
           <Alert severity="info" sx={{ mb: 2 }}>
             <b>{preview.channel === "flipkart" ? "Flipkart" : "Meesho"}</b> report:{" "}
-            {preview.date_from} se {preview.date_to} · Settlement {inr(preview.settlement)} ·{" "}
+            {preview.date_from} to {preview.date_to} · Settlement {inr(preview.settlement)} ·{" "}
             Delivered {preview.delivered} · Returns {preview.returns} ·{" "}
             {preview.rows} date-wise rows
-            {preview.skipped ? ` · ${preview.skipped} rows skip (unknown SKU/date)` : ""}.
-            Confirm karne par purani {preview.replace_existing} overlapping entries
-            replace hongi.
+            {preview.skipped ? ` · ${preview.skipped} rows skipped (unknown SKU/date)` : ""}.
+            On confirm, {preview.replace_existing} older overlapping entries
+            will be replaced.
             <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
               <Button variant="contained" color="success" disabled={reportConfirm.isPending}
                 onClick={() => reportFile && reportConfirm.mutate(reportFile, {
                   onSuccess: (d) => { setPreview(null); setReportFile(null);
-                    setMsg(`Report save ho gayi: ${d.channel} ${d.date_from} se ${d.date_to}, settlement ${inr(d.settlement)}, ${d.saved_rows} date-wise rows. Upar date range badal kar check karo.`); },
-                  onError: (e: any) => setMsg(e?.response?.data?.detail || "Save nahi hua, dobara try karo."),
+                    setMsg(`Report saved: ${d.channel}, ${d.date_from} to ${d.date_to}, settlement ${inr(d.settlement)}, ${d.saved_rows} date-wise rows. Adjust the date range above to verify.`); },
+                  onError: (e: any) => setMsg(e?.response?.data?.detail || "Could not save. Please try again."),
                 })}>
-                {reportConfirm.isPending ? "Save ho raha hai…" : "Confirm — save karo"}
+                {reportConfirm.isPending ? "Saving…" : "Confirm and save"}
               </Button>
               <Button variant="text" onClick={() => setPreview(null)}>Cancel</Button>
             </Stack>
@@ -256,14 +255,14 @@ export const OnlineOrders = () => {
         <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
           <Typography variant="h6">Report History</Typography>
           <Button size="small" onClick={() => setHistoryOpen(!historyOpen)}>
-            {historyOpen ? "Band karo ▲" : `Dekho (${reportHistory?.reports?.length || 0} report) ▼`}
+            {historyOpen ? "Collapse ▲" : `View (${reportHistory?.reports?.length || 0} reports) ▼`}
           </Button>
         </Stack>
         {historyOpen && (
           <Box sx={{ mt: 1 }}>
             {!reportHistory?.reports?.length && (
               <Typography color="text.secondary" variant="body2">
-                Abhi koi report uploaded nahi dikh rahi.
+                No uploaded reports yet.
               </Typography>
             )}
             {Object.entries(
@@ -292,7 +291,7 @@ export const OnlineOrders = () => {
               <Box sx={{ mt: 2 }}>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                   {selReport.channel === "flipkart" ? "Flipkart" : "Meesho"} ·{" "}
-                  {selReport.period_start} se {selReport.period_end}
+                  {selReport.period_start} to {selReport.period_end}
                   {selReport.filename ? ` · ${selReport.filename}` : ""} ·{" "}
                   {selReport.rows} records · Delivered {selReport.delivered} ·
                   Returns {selReport.returns} · Settlement {inr(selReport.settlement)} ·
@@ -326,7 +325,7 @@ export const OnlineOrders = () => {
                 {reportRecords.orders?.length > 0 && (
                   <>
                     <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
-                      Order IDs is report me ({reportRecords.orders.length})
+                      Order IDs in this report ({reportRecords.orders.length})
                     </Typography>
                     <TableContainer sx={{ maxHeight: 280 }}><Table size="small" stickyHeader>
                       <TableHead><TableRow>
@@ -354,10 +353,10 @@ export const OnlineOrders = () => {
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Return Loss Entry</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Default hisaab waisa hi hai: har return par ₹{rlDefault} pehle se kata hai
-          (box reuse, carton 70% reuse). Yahan sirf wo return enter karo jisme isse
-          zyada loss hua — product missing/aadha/kharab ya packing reuse nahi hui.
-          Sirf extra loss profit se katega, double-count nahi hoga.
+          The default calculation already deducts ₹{rlDefault} per return
+          (box reused, carton 70% reused). Enter only returns with a higher loss —
+          product missing, half or damaged, or packaging not reusable.
+          Only the extra loss is deducted from profit, so nothing is double-counted.
         </Typography>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
           {RL_PRESETS.map((pr) => (
@@ -380,29 +379,29 @@ export const OnlineOrders = () => {
               <MenuItem key={v} value={v}>{VARIANT_LABEL[String(v)]}</MenuItem>
             ))}
           </TextField>
-          <TextField label="Kitne orders" size="small" type="number" value={rlQty}
+          <TextField label="Number of orders" size="small" type="number" value={rlQty}
             onChange={(e) => setRlQty(e.target.value)} sx={{ minWidth: 110 }} />
           <TextField label="Product" select size="small" value={rlProduct}
             onChange={(e) => { setRlProduct(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 170 }}>
-            <MenuItem value="full">Poora mila</MenuItem>
-            <MenuItem value="half">Aadha mila</MenuItem>
-            <MenuItem value="missing">Missing / kharab</MenuItem>
+            <MenuItem value="full">Received in full</MenuItem>
+            <MenuItem value="half">Half received</MenuItem>
+            <MenuItem value="missing">Missing / damaged</MenuItem>
           </TextField>
           <TextField label="Box reuse" select size="small" value={rlBox}
             onChange={(e) => { setRlBox(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 120 }}>
-            <MenuItem value="yes">Haan</MenuItem>
-            <MenuItem value="no">Nahi</MenuItem>
+            <MenuItem value="yes">Yes</MenuItem>
+            <MenuItem value="no">No</MenuItem>
           </TextField>
           <TextField label="Carton reuse" select size="small" value={rlCarton}
             onChange={(e) => { setRlCarton(e.target.value); setRlPreset("custom"); }} sx={{ minWidth: 140 }}>
-            <MenuItem value="yes">Haan</MenuItem>
+            <MenuItem value="yes">Yes</MenuItem>
             <MenuItem value="partial">70% (default)</MenuItem>
-            <MenuItem value="no">Nahi</MenuItem>
+            <MenuItem value="no">No</MenuItem>
           </TextField>
         </Stack>
         <Alert severity="info" sx={{ mb: 2 }}>
           Loss per order: <b>₹{rlLossPerOrder.toLocaleString("en-IN")}</b> ·
-          isme ₹{rlDefault} pehle se kata hai, isliye profit se extra katega:
+          ₹{rlDefault} is already deducted, so the extra amount deducted from profit is:
           <b> ₹{rlExtraTotal.toLocaleString("en-IN")}</b> ({rlQty || 0} orders)
         </Alert>
         {canWrite && (
@@ -411,16 +410,16 @@ export const OnlineOrders = () => {
               entry_date: rlDate, channel: rlChannel, variant_grams: rlVariant,
               qty: Number(rlQty) || 1, preset: rlPreset, product_status: rlProduct,
               box_reuse: rlBox, carton_reuse: rlCarton,
-            }, { onSuccess: () => setMsg("Return loss entry save ho gayi, profit update ho gaya.") })}>
-            Return loss save karo
+            }, { onSuccess: () => setMsg("Return loss entry saved. Profit has been updated.") })}>
+            Save return loss
           </Button>
         )}
         {returnLoss && returnLoss.length > 0 && (
           <TableContainer sx={{ mt: 2 }}><Table size="small">
             <TableHead><TableRow>
               <TableCell>Date</TableCell><TableCell>Channel</TableCell><TableCell>Variant</TableCell>
-              <TableCell align="right">Orders</TableCell><TableCell>Haalat</TableCell>
-              <TableCell align="right">Loss/order</TableCell><TableCell align="right">Extra kata</TableCell>
+              <TableCell align="right">Orders</TableCell><TableCell>Condition</TableCell>
+              <TableCell align="right">Loss/order</TableCell><TableCell align="right">Extra deducted</TableCell>
               <TableCell />
             </TableRow></TableHead>
             <TableBody>
@@ -430,8 +429,8 @@ export const OnlineOrders = () => {
                   <TableCell>{e.channel}</TableCell>
                   <TableCell>{VARIANT_LABEL[String(e.variant_grams)] || `${e.variant_grams}g`}</TableCell>
                   <TableCell align="right">{e.qty}</TableCell>
-                  <TableCell>{e.product_status === "missing" ? "Product missing" : e.product_status === "half" ? "Product aadha" : "Product poora"}
-                    {e.box_reuse === "no" ? ", box gaya" : ""}{e.carton_reuse === "no" ? ", carton gaya" : ""}</TableCell>
+                  <TableCell>{e.product_status === "missing" ? "Product missing" : e.product_status === "half" ? "Product half" : "Product in full"}
+                    {e.box_reuse === "no" ? ", box lost" : ""}{e.carton_reuse === "no" ? ", carton lost" : ""}</TableCell>
                   <TableCell align="right">₹{e.loss_per_order}</TableCell>
                   <TableCell align="right">{inr(e.extra_loss_total)}</TableCell>
                   <TableCell align="right">{canWrite && (
@@ -446,11 +445,11 @@ export const OnlineOrders = () => {
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Rates (cost settings)</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Rate badalne par sirf aage ke settlements par naya rate lagega. Purana profit
-          database me stored hai, rate change se purani values nahi badlengi.
+          Rate changes apply only to future settlements. Past profit is stored in the
+          database and does not change when rates are updated.
         </Typography>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>
-          SKU-wise settlement amount (Upcoming estimate ke liye)
+          SKU-wise settlement amount (for upcoming estimates)
         </Typography>
         <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", gap: 2, mb: 2 }}>
           {["HNHS250", "DSTHS250", "HNHS350", "HNHS250_2", "HNHS350_2"].map((sku) => (
@@ -460,7 +459,7 @@ export const OnlineOrders = () => {
           ))}
           <TextField label="Average offer deduct %" size="small" type="number"
             value={offerPct} disabled={!canWrite} sx={{ width: 190 }}
-            helperText="Default 0% — settlement jaisa hai waisa"
+            helperText="Default 0% — settlement used as-is"
             onChange={(e) => setOfferPct(e.target.value)} />
         </Stack>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
@@ -478,8 +477,8 @@ export const OnlineOrders = () => {
                 packing: Object.fromEntries(Object.entries(packing).map(([k, v]) => [k, Number(v) || 0])),
                 sku_settlements: Object.fromEntries(Object.entries(skuSettle).map(([k, v]) => [k, Number(v) || 0])),
                 offer_deduct_pct: Number(offerPct) || 0,
-              }, { onSuccess: () => setMsg("Rates save ho gaye. Aage ke settlements par naya rate lagega.") })}>
-              Rates save karo
+              }, { onSuccess: () => setMsg("Rates saved. The new rates apply to future settlements.") })}>
+              Save rates
             </Button>
           )}
         </Stack>
@@ -488,30 +487,30 @@ export const OnlineOrders = () => {
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>Label Prepare (crop + sheet)</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Flipkart/Meesho se download ki label PDF yahan upload karo. Flipkart label
-          crop hoga (invoice hatega), Meesho as-it-is rahega. Sheet par 2 ya 4 label
-          lagakar print-ready PDF download hoga. Orders Order ID se Upcoming me
-          judenge — duplicate ya settled order dobara nahi gina jayega.
+          Upload the label PDF downloaded from Flipkart or Meesho. Flipkart labels
+          are cropped (invoice removed); Meesho labels stay as they are. A print-ready
+          PDF with 2 or 4 labels per sheet will download. Orders are added to Upcoming
+          by Order ID — duplicates and settled orders are never counted again.
         </Typography>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: "center" }}>
           <Button variant="outlined" component="label">
-            {labelFile ? labelFile.name : "Label PDF chuno"}
+            {labelFile ? labelFile.name : "Choose label PDF"}
             <input type="file" hidden accept=".pdf"
               onChange={(e) => { setLabelFile(e.target.files?.[0] || null);
                 setLabelPreview(null); }} />
           </Button>
-          <TextField label="Ek sheet par" select size="small" value={perSheet}
+          <TextField label="Labels per sheet" select size="small" value={perSheet}
             onChange={(e) => setPerSheet(Number(e.target.value))} sx={{ minWidth: 150 }}>
-            <MenuItem value={4}>4 label / sheet</MenuItem>
-            <MenuItem value={2}>2 label / sheet</MenuItem>
+            <MenuItem value={4}>4 labels / sheet</MenuItem>
+            <MenuItem value={2}>2 labels / sheet</MenuItem>
           </TextField>
           <Button variant="outlined" disabled={!labelFile || labelsPreview.isPending}
             onClick={() => labelFile && labelsPreview.mutate(labelFile, {
               onSuccess: (d) => setLabelPreview(d),
               onError: (e: any) => setMsg(e.response?.data?.detail ||
-                "Label PDF padh nahi payi — sahi label PDF chuno."),
+                "Could not read this label PDF — please choose the correct label PDF."),
             })}>
-            {labelsPreview.isPending ? "Check ho raha hai…" : "Pehle preview dekho"}
+            {labelsPreview.isPending ? "Checking…" : "Preview first"}
           </Button>
           <Button variant="contained"
             disabled={!labelFile || !labelPreview || labelsProcess.isPending}
@@ -523,51 +522,51 @@ export const OnlineOrders = () => {
                 URL.revokeObjectURL(url);
                 setLastBatch(headers["x-batch"] || "");
                 setLabelPreview(null);
-                setMsg(`Labels taiyaar: ${headers["x-labels"] || "?"} label, ` +
-                  `${headers["x-added-upcoming"] || 0} naye order Upcoming me jude, ` +
-                  `${headers["x-skipped-duplicate"] || 0} duplicate skip, ` +
-                  `${headers["x-skipped-settled"] || 0} settled skip. Print PDF download ho gaya. ` +
-                  `Galti ho to neeche Undo dabao.`);
+                setMsg(`Labels ready: ${headers["x-labels"] || "?"} labels, ` +
+                  `${headers["x-added-upcoming"] || 0} new orders added to Upcoming, ` +
+                  `${headers["x-skipped-duplicate"] || 0} duplicates skipped, ` +
+                  `${headers["x-skipped-settled"] || 0} settled skipped. Print PDF downloaded. ` +
+                  `Use Undo below if this was a mistake.`);
               },
               onError: async (e: any) => {
-                let detail = "Label PDF process nahi hui — sahi label PDF upload karo.";
+                let detail = "Could not process this label PDF — please upload the correct label PDF.";
                 try { detail = JSON.parse(await e.response.data.text()).detail || detail; } catch {}
                 setMsg(detail);
               },
             })}>
-            {labelsProcess.isPending ? "Taiyaar ho raha hai…" : "Confirm — crop karke sheet banao"}
+            {labelsProcess.isPending ? "Preparing…" : "Confirm — crop and build sheet"}
           </Button>
           {labelPreview && (
             <Button variant="outlined" color="inherit"
               onClick={() => { setLabelPreview(null); setLabelFile(null);
-                setMsg("Cancel ho gaya — kuch juda nahi, kuch download nahi hua."); }}>
-              Cancel karo
+                setMsg("Cancelled — nothing was added and nothing was downloaded."); }}>
+              Cancel
             </Button>
           )}
           {lastBatch && (
             <Button variant="outlined" color="error" disabled={labelsUndo.isPending}
               onClick={() => labelsUndo.mutate(lastBatch, {
                 onSuccess: (d: any) => { setLastBatch("");
-                  setMsg(`Undo ho gaya — is upload ke ${d.removed} order Upcoming se hat gaye.`); },
+                  setMsg(`Undone — ${d.removed} orders from this upload were removed from Upcoming.`); },
               })}>
-              Is upload ko Undo karo
+              Undo this upload
             </Button>
           )}
         </Stack>
         {labelPreview && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Preview: {labelPreview.labels} label mile — {labelPreview.would_add} naye
-            order Upcoming me judenge, {labelPreview.skipped_duplicate} duplicate skip,
-            {labelPreview.skipped_settled} settled skip
-            {labelPreview.unparsed ? `, ${labelPreview.unparsed} page padh nahi paye` : ""}.
-            Abhi kuch juda nahi hai. Sahi lage to Confirm dabao.
+            Preview: {labelPreview.labels} labels found — {labelPreview.would_add} new
+            orders will be added to Upcoming, {labelPreview.skipped_duplicate} duplicates skipped,
+            {labelPreview.skipped_settled} settled skipped
+            {labelPreview.unparsed ? `, ${labelPreview.unparsed} pages could not be read` : ""}.
+            Nothing has been added yet. Press Confirm if this looks correct.
             {labelPreview.orders?.length > 0 && (
               <Box sx={{ mt: 1 }}>
                 {labelPreview.orders.map((o: any) => (
                   <Typography key={o.order_ref} variant="body2">
                     {o.channel} · {o.order_ref} · {o.sku || "?"} · {o.grams}g · {
-                      o.action === "add" ? "judega" :
-                      o.action === "settled-skip" ? "settled hai, skip" : "duplicate, skip"}
+                      o.action === "add" ? "will be added" :
+                      o.action === "settled-skip" ? "already settled, skipped" : "duplicate, skipped"}
                   </Typography>
                 ))}
               </Box>
@@ -583,7 +582,7 @@ export const OnlineOrders = () => {
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mb: 1 }}>
             {[
               ["Orders", `${upcoming.total.orders}`],
-              ["Maal", `${upcoming.total.kg} kg`],
+              ["Weight", `${upcoming.total.kg} kg`],
               ["Cost", inr(upcoming.total.cost)],
               ["Expected payment", inr(upcoming.total.expected)],
               ["Expected profit", inr(upcoming.total.profit)],
@@ -598,17 +597,17 @@ export const OnlineOrders = () => {
             ))}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Ye sirf expected hai, settled nahi — cancel/return ho sakta hai.
-            Estimated settlement SKU-wise rate se aata hai, jo neeche Rates
-            section me set hota hai. Offer deduct default 0% hai.
-            Report upload hote hi pakka hisaab Settled me chala jayega.
+            This is an estimate only, not settled — orders may still be cancelled
+            or returned. Estimated settlement uses the SKU-wise rates set in the
+            Rates section below. Offer deduction defaults to 0%. Once a report is
+            uploaded, confirmed amounts move to Settled.
           </Typography>
           {upcoming.by_day.length > 0 && (
           <TableContainer><Table size="small">
             <TableHead><TableRow>
               <TableCell>Dispatch date</TableCell><TableCell align="right">Orders</TableCell>
               <TableCell align="right">Flipkart</TableCell><TableCell align="right">Meesho</TableCell>
-              <TableCell align="right">Maal (kg)</TableCell><TableCell align="right">Cost</TableCell>
+              <TableCell align="right">Weight (kg)</TableCell><TableCell align="right">Cost</TableCell>
               <TableCell align="right">Expected payment</TableCell><TableCell align="right">Expected profit</TableCell>
             </TableRow></TableHead>
             <TableBody>
