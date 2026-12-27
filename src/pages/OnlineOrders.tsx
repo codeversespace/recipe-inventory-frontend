@@ -74,12 +74,14 @@ export const OnlineOrders = () => {
   const [packing, setPacking] = useState<Record<string, string>>({});
   const [skuSettle, setSkuSettle] = useState<Record<string, string>>({});
   const [offerPct, setOfferPct] = useState("0");
+  const [meeshoSettle, setMeeshoSettle] = useState("185");
   useEffect(() => {
     if (rates) {
       setCostKg(String(rates.product_cost_per_kg));
       setPacking(Object.fromEntries(Object.entries(rates.packing).map(([k, v]) => [k, String(v)])));
       setSkuSettle(Object.fromEntries(Object.entries(rates.sku_settlements || {}).map(([k, v]) => [k, String(v)])));
       setOfferPct(String(rates.offer_deduct_pct ?? 0));
+      setMeeshoSettle(String(rates.meesho_settlement_250 ?? 185));
     }
   }, [rates]);
   const rlDefault = rates?.return_packing_loss ?? 6.4;
@@ -520,6 +522,9 @@ export const OnlineOrders = () => {
               value={skuSettle[sku] || ""} disabled={!canWrite} sx={{ width: 170 }}
               onChange={(e) => setSkuSettle({ ...skuSettle, [sku]: e.target.value })} />
           ))}
+          <TextField label="Meesho 250g settlement ₹" size="small" type="number"
+            value={meeshoSettle} disabled={!canWrite} sx={{ width: 190 }}
+            onChange={(e) => setMeeshoSettle(e.target.value)} />
           <TextField label="Average offer deduct %" size="small" type="number"
             value={offerPct} disabled={!canWrite} sx={{ width: 190 }}
             helperText="Default 0% — settlement used as-is"
@@ -540,6 +545,7 @@ export const OnlineOrders = () => {
                 packing: Object.fromEntries(Object.entries(packing).map(([k, v]) => [k, Number(v) || 0])),
                 sku_settlements: Object.fromEntries(Object.entries(skuSettle).map(([k, v]) => [k, Number(v) || 0])),
                 offer_deduct_pct: Number(offerPct) || 0,
+                meesho_settlement_250: Number(meeshoSettle) || 185,
               }, { onSuccess: () => setMsg("Rates saved. The new rates apply to future settlements.") })}>
               Save rates
             </Button>
