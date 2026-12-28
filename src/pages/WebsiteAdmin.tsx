@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   errMsg, useDeleteReview, useFetchReviews, useMedia, useReviews, useStorefrontPacks,
   useStorefrontSettings, useUpdateMedia, useUpdatePack, useUpdateReview, useUpdateSetting,
+  useCustomerCoupons, useCreateCustomerCoupon,
   type MediaAsset, type Review, type StorefrontPack,
 } from "../api/storefront";
 
@@ -214,6 +215,48 @@ const MediaTab = ({ canWrite }: { canWrite: boolean }) => {
   return <Box>{node}<Stack spacing={1.5}>{media.map((m) => <MediaRow key={m.slot} asset={m} canWrite={canWrite} run={run} />)}</Stack></Box>;
 };
 
+/* ---------------- Customer coupons ---------------- */
+const CustomerCouponsTab = ({ canWrite }: { canWrite: boolean }) => {
+  const { data: coupons = [], isLoading, error, refetch } = useCustomerCoupons();
+  const create = useCreateCustomerCoupon();
+  const { run, node } = useFeedback();
+  const [code, setCode] = useState(""); const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState(""); const [percent, setPercent] = useState("10");
+  const [days, setDays] = useState("30"); const [note, setNote] = useState("");
+  if (isLoading) return <CircularProgress />;
+  if (error) return <ErrorState message={errMsg(error, "Could not load customer coupons.")} onRetry={() => refetch()} />;
+  return (<Box>{node}
+    <Alert severity="info" sx={{ mb: 2 }}>Give a coupon to one customer only. It works at checkout only with the same email or phone, and shows in their My Account.</Alert>
+    {canWrite && <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
+      <TextField size="small" label="Code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} sx={{ width: 140 }} />
+      <TextField size="small" label="Customer email" value={email} onChange={(e) => setEmail(e.target.value)} sx={{ width: 220 }} />
+      <TextField size="small" label="or phone" value={phone} onChange={(e) => setPhone(e.target.value)} sx={{ width: 150 }} />
+      <TextField size="small" label="% off" type="number" value={percent} onChange={(e) => setPercent(e.target.value)} sx={{ width: 90 }} />
+      <TextField size="small" label="Valid days" type="number" value={days} onChange={(e) => setDays(e.target.value)} sx={{ width: 110 }} />
+      <TextField size="small" label="Note" value={note} onChange={(e) => setNote(e.target.value)} sx={{ width: 200 }} />
+      <Button variant="contained" disabled={create.isPending || !code.trim() || (!email.trim() && !phone.trim())}
+        onClick={() => run(async () => { await create.mutateAsync({
+          code: code.trim(), email: email.trim() || undefined, phone: phone.trim() || undefined,
+          discount_type: "percent", discount_value: Number(percent) || 0,
+          usage_limit: 1, expires_days: Number(days) || undefined, note: note || undefined });
+          setCode(""); setNote(""); }, `Coupon ${code} given.`)}>Give Coupon</Button>
+    </Stack>}
+    <TableContainer component={Paper} sx={{ overflowX: "auto", maxHeight: 420 }}><Table size="small" stickyHeader>
+      <TableHead><TableRow>{["Code", "Customer", "Discount", "Used", "Source", "Expires"].map((h) =>
+        <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>)}</TableRow></TableHead>
+      <TableBody>{coupons.map((c) => (
+        <TableRow key={c.id}>
+          <TableCell><b>{c.code}</b>{c.note ? <><br /><Typography variant="caption" color="text.secondary">{c.note}</Typography></> : null}</TableCell>
+          <TableCell>{c.email || c.phone || "—"}</TableCell>
+          <TableCell>{c.discount_type === "percent" ? `${c.discount_value}%` : `₹${c.discount_value / 100}`}</TableCell>
+          <TableCell>{c.used_count}/{c.usage_limit ?? "∞"}</TableCell>
+          <TableCell><Chip size="small" label={c.source} /></TableCell>
+          <TableCell>{c.expires_at ? c.expires_at.slice(0, 10) : "—"}</TableCell>
+        </TableRow>))}</TableBody>
+    </Table></TableContainer>
+  </Box>);
+};
+
 export const WebsiteAdmin = () => {
   const { user } = useAuth();
   const canWrite = user?.role === "super_admin" || user?.role === "admin";
@@ -223,12 +266,13 @@ export const WebsiteAdmin = () => {
       <PageHeader title="Website Admin" subtitle="Sweetable storefront: pack prices, delivery & COD, reviews and photos." />
       {!canWrite && <Alert severity="info" sx={{ mb: 2 }}>Read-only for your role. Changes need admin.</Alert>}
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
-        <Tab label="Packs & Prices" /><Tab label="Delivery & COD" /><Tab label="Reviews" /><Tab label="Photos" />
+        <Tab label="Packs & Prices" /><Tab label="Delivery & COD" /><Tab label="Reviews" /><Tab label="Photos" /><Tab label="Customer Coupons" />
       </Tabs>
       {tab === 0 && <PacksTab canWrite={canWrite} />}
       {tab === 1 && <SettingsTab canWrite={canWrite} />}
       {tab === 2 && <ReviewsTab canWrite={canWrite} />}
       {tab === 3 && <MediaTab canWrite={canWrite} />}
+      {tab === 4 && <CustomerCouponsTab canWrite={canWrite} />}
     </Box>
   );
 };

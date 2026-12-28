@@ -133,3 +133,22 @@ export const useUpdateMedia = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["media"] }),
   });
 };
+
+// Customer coupons (Syed, 28 Dec 2026): coupon for one customer only.
+export type CustomerCoupon = {
+  id: number; code: string; email?: string; phone?: string;
+  discount_type: string; discount_value: number; used_count: number;
+  usage_limit?: number; is_active: boolean; source: string; note?: string;
+  expires_at?: string; created_at?: string;
+};
+export const useCustomerCoupons = () => useQuery<CustomerCoupon[]>({
+  queryKey: ["customer-coupons"],
+  queryFn: async () => (await api.get("/admin/storefront/customer-coupons")).data,
+});
+export const useCreateCustomerCoupon = () => {
+  const qc = useQueryClient();
+  return useMutation<any, Error, any>({
+    mutationFn: (payload) => api.post("/admin/storefront/customer-coupons", payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["customer-coupons"] }),
+  });
+};
