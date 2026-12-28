@@ -33,7 +33,8 @@ function parsePage(text: string, pageIndex: number): LabelOrder | null {
     for (const cand of ["HNHS2500", "hasees-date-bites-500-sweet", "283024316_16"]) {
       if (text.toLowerCase().includes(cand.toLowerCase())) { sku = cand; break; }
     }
-    const grams = sku === "HNHS2500" || sku === "hasees-date-bites-500-sweet" ? 500 : 250;
+    // HNHS2500 is the 250g Meesho SKU (not 500g).
+    const grams = sku === "hasees-date-bites-500-sweet" ? 500 : 250;
     return { pageIndex, channel: "meesho", order_ref: me[1], sku, grams };
   }
   return null;
