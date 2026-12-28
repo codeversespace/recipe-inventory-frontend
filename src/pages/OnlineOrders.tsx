@@ -60,7 +60,13 @@ export const OnlineOrders = () => {
   const labelsUndo = useLabelsUndo();
   const [labelBusy, setLabelBusy] = useState("");
   const [labelPreview, setLabelPreview] = useState<any>(null);
-  const [lastBatch, setLastBatch] = useState("");
+  const [lastBatch, setLastBatchState] = useState(
+    () => localStorage.getItem("lastLabelBatch") || "");
+  const setLastBatch = (b: string) => {
+    setLastBatchState(b);
+    if (b) localStorage.setItem("lastLabelBatch", b);
+    else localStorage.removeItem("lastLabelBatch");
+  };
   const [labelFile, setLabelFile] = useState<File | null>(null);
   const [perSheet, setPerSheet] = useState(4);
   const reportConfirm = useReportConfirm();
