@@ -151,3 +151,13 @@ export const useReportRecords = (sel: ReportHistoryItem | null) =>
     queryFn: async () => (await api.get("/online-orders/report-records", {
       params: { channel: sel!.channel, period_start: sel!.period_start,
                 period_end: sel!.period_end } })).data });
+
+export const useLabelsIngest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entries: any[]) =>
+      (await api.post("/online-orders/ingest", { entries })).data,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["upcomingSummary"] });
+      qc.invalidateQueries({ queryKey: ["onlineSummary"] }); },
+  });
+};

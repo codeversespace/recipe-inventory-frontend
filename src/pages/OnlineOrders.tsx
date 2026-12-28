@@ -9,8 +9,9 @@ import { useAuth } from "../auth/AuthContext";
 import {
   useAddReturnLoss, useDeleteReturnLoss, useOnlineRates, useOnlineSummary,
   useReportConfirm, useReportPreview, useReturnLoss, useSaveOnlineRates,
-  useSettledSummary, useUpcomingSummary, useLabelsProcess, useLabelsPreview, useLabelsUndo, useReportHistory, useReportRecords,
+  useSettledSummary, useUpcomingSummary, useLabelsUndo, useLabelsIngest, useReportHistory, useReportRecords,
 } from "../api/onlineOrders";
+import { parseLabelPdf, buildLabelSheet } from "../utils/labelPrepare";
 
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
 const VARIANT_LABEL: Record<string, string> = {
@@ -55,9 +56,9 @@ export const OnlineOrders = () => {
   const [rlCarton, setRlCarton] = useState("no");
   const reportPreview = useReportPreview();
   const { data: upcoming } = useUpcomingSummary();
-  const labelsProcess = useLabelsProcess();
-  const labelsPreview = useLabelsPreview();
+  const labelsIngest = useLabelsIngest();
   const labelsUndo = useLabelsUndo();
+  const [labelBusy, setLabelBusy] = useState("");
   const [labelPreview, setLabelPreview] = useState<any>(null);
   const [lastBatch, setLastBatch] = useState("");
   const [labelFile, setLabelFile] = useState<File | null>(null);
@@ -580,37 +581,53 @@ export const OnlineOrders = () => {
             <MenuItem value={4}>4 labels / sheet</MenuItem>
             <MenuItem value={2}>2 labels / sheet</MenuItem>
           </TextField>
-          <Button variant="outlined" disabled={!labelFile || labelsPreview.isPending}
-            onClick={() => labelFile && labelsPreview.mutate(labelFile, {
-              onSuccess: (d) => setLabelPreview(d),
-              onError: (e: any) => setMsg(e.response?.data?.detail ||
-                "Could not read this label PDF — please choose the correct label PDF."),
-            })}>
-            {labelsPreview.isPending ? "Checking…" : "Preview first"}
+          <Button variant="outlined" disabled={!labelFile || !!labelBusy}
+            onClick={async () => {
+              if (!labelFile) return;
+              setLabelBusy("preview");
+              try {
+                const { orders, unparsed } = await parseLabelPdf(labelFile);
+                if (!orders.length) {
+                  setMsg("No Flipkart/Meesho labels found in this PDF — please choose the correct label PDF.");
+                } else {
+                  setLabelPreview({ labels: orders.length, unparsed, orders });
+                }
+              } catch {
+                setMsg("Could not read this label PDF — please choose the correct label PDF.");
+              } finally { setLabelBusy(""); }
+            }}>
+            {labelBusy === "preview" ? "Checking…" : "Preview first"}
           </Button>
           <Button variant="contained"
-            disabled={!labelFile || !labelPreview || labelsProcess.isPending}
-            onClick={() => labelFile && labelsProcess.mutate({ file: labelFile, perSheet }, {
-              onSuccess: ({ blob, headers }) => {
+            disabled={!labelFile || !labelPreview || !!labelBusy}
+            onClick={async () => {
+              if (!labelFile || !labelPreview) return;
+              setLabelBusy("confirm");
+              try {
+                const batch = Math.random().toString(16).slice(2, 10);
+                const entries = labelPreview.orders.map((o: any) => ({
+                  channel: o.channel, order_ref: o.order_ref, sku: o.sku,
+                  grams_per_order: o.grams, status: "PRINTED",
+                  source: `label-upload:${batch}`,
+                }));
+                const res: any = await labelsIngest.mutateAsync(entries);
+                const blob = await buildLabelSheet(labelFile, labelPreview.orders, perSheet);
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url; a.download = "labels-prepared.pdf"; a.click();
                 URL.revokeObjectURL(url);
-                setLastBatch(headers["x-batch"] || "");
-                setLabelPreview(null);
-                setMsg(`Labels ready: ${headers["x-labels"] || "?"} labels, ` +
-                  `${headers["x-added-upcoming"] || 0} new orders added to Upcoming, ` +
-                  `${headers["x-skipped-duplicate"] || 0} duplicates skipped, ` +
-                  `${headers["x-skipped-settled"] || 0} settled skipped. Print PDF downloaded. ` +
+                setLastBatch(batch);
+                setMsg(`Labels ready: ${labelPreview.labels} labels, ` +
+                  `${res.added || 0} new orders added to Upcoming, ` +
+                  `${res.skipped_duplicates || 0} duplicates skipped. Print PDF downloaded ` +
+                  `(${(blob.size / 1024).toFixed(0)} KB, made in your browser). ` +
                   `Use Undo below if this was a mistake.`);
-              },
-              onError: async (e: any) => {
-                let detail = "Could not process this label PDF — please upload the correct label PDF.";
-                try { detail = JSON.parse(await e.response.data.text()).detail || detail; } catch {}
-                setMsg(detail);
-              },
-            })}>
-            {labelsProcess.isPending ? "Preparing…" : "Confirm — crop and build sheet"}
+                setLabelPreview(null);
+              } catch {
+                setMsg("Could not process this label PDF — please try again.");
+              } finally { setLabelBusy(""); }
+            }}>
+            {labelBusy === "confirm" ? "Preparing…" : "Confirm — crop and build sheet"}
           </Button>
           {labelPreview && (
             <Button variant="outlined" color="inherit"
@@ -631,18 +648,15 @@ export const OnlineOrders = () => {
         </Stack>
         {labelPreview && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Preview: {labelPreview.labels} labels found — {labelPreview.would_add} new
-            orders will be added to Upcoming, {labelPreview.skipped_duplicate} duplicates skipped,
-            {labelPreview.skipped_settled} settled skipped
+            Preview: {labelPreview.labels} labels found in your browser
             {labelPreview.unparsed ? `, ${labelPreview.unparsed} pages could not be read` : ""}.
-            Nothing has been added yet. Press Confirm if this looks correct.
+            Nothing has been added yet, and the PDF has not been uploaded anywhere.
+            Duplicates are skipped automatically on Confirm.
             {labelPreview.orders?.length > 0 && (
               <Box sx={{ mt: 1 }}>
                 {labelPreview.orders.map((o: any) => (
                   <Typography key={o.order_ref} variant="body2">
-                    {o.channel} · {o.order_ref} · {o.sku || "?"} · {o.grams}g · {
-                      o.action === "add" ? "will be added" :
-                      o.action === "settled-skip" ? "already settled, skipped" : "duplicate, skipped"}
+                    {o.channel} · {o.order_ref} · {o.sku || "?"} · {o.grams}g
                   </Typography>
                 ))}
               </Box>
